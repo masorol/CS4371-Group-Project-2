@@ -5,13 +5,11 @@ from pathlib import Path
 from decimal import Decimal, InvalidOperation
 import hashlib, json, time
 from datetime import datetime, timezone
-
 import pandas as pd
 import requests
 
 
 # CONFIGURATION
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 INPUT_PATH = (
@@ -45,7 +43,6 @@ REQUIRED_COLUMNS = [
     "other",
 ]
 
-
 CACHE_DIR = PROJECT_ROOT / "data" / "cache" / "groq"
 _last_call = 0.0
 
@@ -72,7 +69,6 @@ def call_groq(payload, headers):
 
 
 # LOAD AND VALIDATE TASK 1 DATA
-
 def load_data():
     print("\nReading Task 1 Parquet dataset...")
 
@@ -118,9 +114,7 @@ def load_data():
 
 
 # CREATE COMPLETE PRECINCT-MONTH GRID
-
 def complete_month_grid(df):
-
     precincts = sorted(df["precinct"].unique())
 
     complete_grid = pd.MultiIndex.from_product(
@@ -155,9 +149,7 @@ def complete_month_grid(df):
 
 
 # CALCULATE MONTHLY OUTLOOK
-
 def calculate_outlook(df, selected_month):
-
     selected = (
         df[df["month"] == selected_month]
         .groupby("precinct", as_index=False)
@@ -211,9 +203,7 @@ def calculate_outlook(df, selected_month):
 
 
 # CREATE THREE TOP-FIVE LISTS
-
 def assign_rankings(df):
-
     result = df.copy()
 
     highest = (
@@ -260,9 +250,7 @@ def assign_rankings(df):
 
 
 # PREPARE THE 15 ROWS FOR THE MAIN LLM
-
 def prepare_llm_rows(df):
-
     lists = [
         ("Highest incidents", "top_incidents_rank"),
         ("Largest seasonal ratio", "seasonal_increase_rank"),
@@ -272,7 +260,6 @@ def prepare_llm_rows(df):
     frames = []
 
     for list_name, rank_column in lists:
-
         subset = df[df[rank_column].notna()].copy()
 
         subset["list_type"] = list_name
@@ -328,21 +315,17 @@ def prepare_llm_rows(df):
 
 
 # NUMBER VALIDATION
-
 def extract_numbers(text):
-
     return re.findall(
         r"(?<![A-Za-z])[-+]?\d[\d,]*(?:\.\d+)?",
         text
     )
-
 
 def normalize_number(number):
     try:
         return Decimal(number.replace(",", "")).normalize()
     except InvalidOperation:
         return None
-
 
 def find_unsupported(summary, llm_df):
     metric_cols = [c for c in llm_df.select_dtypes(include="number").columns
@@ -364,7 +347,6 @@ def find_unsupported(summary, llm_df):
         bad.add(n)
     return bad
 
-
 def validate_summary(summary, llm_df):
     bad = find_unsupported(summary, llm_df)
     if bad:
@@ -375,9 +357,7 @@ def validate_summary(summary, llm_df):
 
 
 # GENERATE GROQ SUMMARY
-
 def generate_summary(month, llm_df):
-
     api_key = os.getenv("GROQ_API_KEY")
 
     if not api_key:
@@ -439,7 +419,6 @@ def generate_summary(month, llm_df):
 
     
     for attempt in range(1, 4):
-
         print(f"Requesting LLM summary (attempt {attempt}/3)...")
 
         payload = {
@@ -496,16 +475,15 @@ def generate_summary(month, llm_df):
         )
 
         prompt += f"""
+            Your previous response contained numerical values that
+            were not present in the supplied CSV:
+            {sorted(str(value) for value in unsupported_numbers)}
 
-        Your previous response contained numerical values that
-        were not present in the supplied CSV:
-        {sorted(str(value) for value in unsupported_numbers)}
+            Rewrite the explanation.
 
-        Rewrite the explanation.
-
-        Use only numerical values exactly as they appear in the CSV.
-        Do not round, estimate, or calculate additional numbers.
-        You may use 1 to explain the seasonal ratio baseline.
+            Use only numerical values exactly as they appear in the CSV.
+            Do not round, estimate, or calculate additional numbers.
+            You may use 1 to explain the seasonal ratio baseline.
         """
 
     print("LLM summary failed validation after 3 attempts.")
@@ -513,11 +491,8 @@ def generate_summary(month, llm_df):
 
 
 
-
 # SAVE OUTPUTS
-
 def save_outputs(month, outlook, llm_df, summary):
-
     month_name = MONTH_NAMES[month].lower()
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -534,7 +509,6 @@ def save_outputs(month, outlook, llm_df, summary):
     outlook.to_csv(csv_path, index=False)
 
     with open(md_path, "w", encoding="utf-8") as file:
-
         file.write(
             f"# Task 2: {MONTH_NAMES[month]} Incident Outlook\n\n"
         )
@@ -564,7 +538,6 @@ def save_outputs(month, outlook, llm_df, summary):
 
 
 def main():
-
     parser = argparse.ArgumentParser(
         description="Generate Task 2 monthly incident outlooks."
     )
@@ -593,7 +566,6 @@ def main():
     df = complete_month_grid(df)
 
     for month in args.months:
-
         print("\n" + "=" * 60)
         print(f"PROCESSING {MONTH_NAMES[month].upper()}")
         print("=" * 60)
