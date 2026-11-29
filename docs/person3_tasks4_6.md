@@ -103,6 +103,7 @@ print(message)   # e.g. "Live prices for all 18 hotels."
 | `find_nearby(df, hotel_key, radius_km=2.0)` | Every other hotel within 2 km of the chosen hotel, cheapest first, with distance, precinct and savings. |
 | `describe_sources(df)` | One sentence describing where the prices came from and how old they are. |
 | `get_top5_precincts(month)` | Top 5 precincts by average reported incidents for a month. Reads Task 2's `outputs/t2_outlook_<month>.csv` (`top_incidents_rank` 1-5) when it exists; for months Task 2 has not produced, computes the same list from the Task 1 data (precinct 116 excluded). Task 2 treats missing precinct-months as zero while the fallback averages only existing months; for July and December the two give identical lists. |
+| `get_precinct_month_avg(month)` | Average reported incidents for every precinct in a month (not just the top 5). Used by Task 8 to rate each attraction's area. Reads Task 2's `avg_monthly_incidents` column when `outputs/t2_outlook_<month>.csv` exists, otherwise falls back to the Task 1 data (precinct 116 excluded either way). Returns a `pandas.Series` indexed by precinct. |
 
 ### Stay dates
 

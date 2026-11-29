@@ -178,6 +178,27 @@ def get_top5_precincts(month):
 	return [int(p) for p in avg.nlargest(5).index]
 
 
+def get_precinct_month_avg(month):
+	"""
+	Average reported incidents in the given month (1-12), for every precinct
+	(not just the top 5). Used by Task 8 to give each attraction's precinct an
+	incident level. Uses Task 2's output (outputs/t2_outlook_<month>.csv, the
+	avg_monthly_incidents column) when it exists; falls back to the Task 1
+	data for months Task 2 has not produced. Returns a pandas Series indexed
+	by precinct (int). Excludes EXCLUDED_PRECINCTS (see src/incidents.py) --
+	Task 2's own output already excludes them, and the Task 1 fallback below
+	goes through load_incidents(), which does too.
+	"""
+	path = os.path.join("outputs", f"t2_outlook_{calendar.month_name[month].lower()}.csv")
+	if os.path.exists(path):
+		t2 = pd.read_csv(path)
+		return t2.set_index("precinct")["avg_monthly_incidents"]
+
+	df = load_incidents()
+	monthly = df[df["month"] == month]
+	return monthly.groupby("precinct")["total_incidents"].mean()
+
+
 def build_hotels_table(hotels, rate_rows, precincts, nights=NIGHTS):
 	"""
 	One row per hotel: location, precinct, price per site, cheapest site, total stay.
