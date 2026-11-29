@@ -4,40 +4,40 @@ Ground truth: monthly mean over 36 months
 Models estimated reported incidents, not personal safety.
 
 groq / without_data
-  Spearman correlation: 0.0953
-  Top-five overlap: 1/5
-  Median percentage error: 75.13%
-  Valid predictions: 78/78
+  Spearman correlation: 0.1614
+  Top-five overlap: 0/5
+  Median percentage error: 71.62%
+  Valid predictions: 77/77
   Missing/invalid precincts: 0
   Invented precincts: 0
   Duplicates: 0
   Invalid records: 0
 
 groq / with_data
-  Spearman correlation: 0.8475
+  Spearman correlation: 0.7844
   Top-five overlap: 5/5
   Median percentage error: 0.0%
-  Valid predictions: 78/78
+  Valid predictions: 77/77
   Missing/invalid precincts: 0
   Invented precincts: 0
   Duplicates: 0
   Invalid records: 0
 
 gemini / without_data
-  Spearman correlation: 0.7027
-  Top-five overlap: 2/5
-  Median percentage error: 42.78%
-  Valid predictions: 78/78
+  Spearman correlation: 0.7163
+  Top-five overlap: 3/5
+  Median percentage error: 46.2%
+  Valid predictions: 77/77
   Missing/invalid precincts: 0
   Invented precincts: 0
   Duplicates: 0
   Invalid records: 0
 
 gemini / with_data
-  Spearman correlation: 0.9165
+  Spearman correlation: 0.7982
   Top-five overlap: 5/5
   Median percentage error: 0.0%
-  Valid predictions: 78/78
+  Valid predictions: 77/77
   Missing/invalid precincts: 0
   Invented precincts: 0
   Duplicates: 0

@@ -16,7 +16,9 @@ import pandas as pd
 from scipy.stats import spearmanr
 from dotenv import load_dotenv
 
-DATA = Path("data/neighbourhood_month.parquet")
+from src.incidents import load_incidents, EXCLUDED_PRECINCTS, INCIDENTS_PATH
+
+DATA = INCIDENTS_PATH
 CACHE = Path("cache/t3")
 OUTPUT = Path("outputs")
 
@@ -39,7 +41,13 @@ REQUIRED = {
 # ---------------------------------------------------
 
 def load_actual(path=DATA):
-    df = pd.read_parquet(path)
+    """
+    Load Task 1's output via the shared src.incidents.load_incidents(), which
+    excludes EXCLUDED_PRECINCTS (precinct 116: newly created from parts of
+    105 and 113 near the end of 2022-2024, so its few reported incidents
+    reflect when it started, not the area -- see docs/task3.md).
+    """
+    df = load_incidents(path=path)
 
     missing = REQUIRED - set(df.columns)
     if missing:
@@ -75,54 +83,25 @@ def load_actual(path=DATA):
     if (df["total_incidents"] < 0).any():
         raise ValueError("Negative incident counts")
 
-    # ASSUMPTION: Treat missing months as zero incident counts.
-    # Missing data points could mean either zero reported incidents or
-    # incomplete data collection (see docs/task3.md for details).
-    # Create all 36 months (2022-2024) for each precinct and fill missing
-    # with zero to ensure complete coverage for fair averaging.
-    all_precincts = df["precinct"].unique()
-    all_months = [
-        (year, month)
-        for year in (2022, 2023, 2024)
-        for month in range(1, 13)
-    ]
+    # Every remaining precinct should have exactly 36 months (2022-2024,
+    # 3 years x 12 months). Precinct 116 -- the only incomplete precinct --
+    # is already excluded by load_incidents(), so there should be nothing
+    # left to fill in; raise instead of silently guessing zero if that ever
+    # changes (e.g. a future precinct created mid-period, or a data gap).
+    coverage = df.groupby("precinct").size()
+    incomplete = coverage[coverage != 36]
+    if not incomplete.empty:
+        raise ValueError(
+            f"Incomplete precinct coverage: {incomplete.to_dict()} "
+            f"(expected 36 months each; add the precinct to EXCLUDED_PRECINCTS "
+            f"in src/incidents.py if it's too new for a fair average, "
+            f"otherwise investigate the source data)"
+        )
 
-    complete_data = []
-    for precinct in all_precincts:
-        for year, month in all_months:
-            existing = df[
-                (df["precinct"] == precinct)
-                & (df["year"] == year)
-                & (df["month"] == month)
-            ]
-            if not existing.empty:
-                complete_data.append({
-                    "precinct": precinct,
-                    "year": year,
-                    "month": month,
-                    "total_incidents": existing.iloc[0]["total_incidents"],
-                })
-            else:
-                # Fill missing month with zero incidents
-                complete_data.append({
-                    "precinct": precinct,
-                    "year": year,
-                    "month": month,
-                    "total_incidents": 0,
-                })
-
-    df = pd.DataFrame(complete_data)
-
-    # Calculate average incidents per month.
     actual = (
-        df.groupby("precinct", as_index=False)
-        ["total_incidents"]
-        .sum()
-        .rename(columns={"total_incidents": "total_incidents"})
-    )
-
-    actual["actual_monthly_avg"] = (
-        actual["total_incidents"] / 36
+        df.groupby("precinct", as_index=False)["total_incidents"]
+        .mean()
+        .rename(columns={"total_incidents": "actual_monthly_avg"})
     )
 
     return actual.sort_values("precinct").reset_index(drop=True)
