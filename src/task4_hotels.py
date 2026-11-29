@@ -2,17 +2,18 @@ import json
 import os
 import time
 from datetime import date, datetime, timedelta, timezone
+import calendar
 
 import pandas as pd
 import requests
 
 from src.geo_utils import load_precincts, find_precinct, haversine_km
+from src.incidents import load_incidents, EXCLUDED_PRECINCTS
 
 N_HOTELS = 800
 CACHE_DIR = os.path.join("cache", "xotelo")
 BASE_URL = "https://data.xotelo.com/api"
 NYC_LOCATION_KEY = "g60763"
-INCIDENTS_PATH = os.path.join("data", "neighbourhood_month_example.parquet")
 
 # One stay per Task 2 / Task 8 month: Tuesday to Friday, 3 nights, no holidays
 STAYS = {
@@ -52,6 +53,7 @@ def cached_get(endpoint, params, live=False):
 			with open(path, encoding="utf-8") as f:
 				return json.load(f), "cache_fallback"
 
+		data["_received_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 		with open(path, "w", encoding="utf-8") as f:
 			json.dump(data, f)
 		time.sleep(1)
@@ -158,15 +160,43 @@ def fetch_all_rates(hotels, chk_in=CHK_IN, chk_out=CHK_OUT, live=False, adults=N
 	return all_rows, failed
 
 
-def get_top5_precincts(month, path=INCIDENTS_PATH):
+def get_top5_precincts(month):
 	"""
-	TEMPORARY stand-in for Person 1's Task 2 output.
-	Top 5 precincts by average incidents in the given month (1-12), 2022-2024.
+	Top 5 precincts by average reported incidents in the given month (1-12).
+	Uses Task 2's output (outputs/t2_outlook_<month>.csv) when it exists. For months
+	Task 2 has not produced, computes the same list from the Task 1 data.
 	"""
-	df = pd.read_parquet(path)
+	path = os.path.join("outputs", f"t2_outlook_{calendar.month_name[month].lower()}.csv")
+	if os.path.exists(path):
+		t2 = pd.read_csv(path)
+		top = t2.dropna(subset=["top_incidents_rank"]).sort_values("top_incidents_rank")
+		return [int(p) for p in top["precinct"].head(5)]
+
+	df = load_incidents()
 	monthly = df[df["month"] == month]
 	avg = monthly.groupby("precinct")["total_incidents"].mean()
 	return [int(p) for p in avg.nlargest(5).index]
+
+
+def get_precinct_month_avg(month):
+	"""
+	Average reported incidents in the given month (1-12), for every precinct
+	(not just the top 5). Used by Task 8 to give each attraction's precinct an
+	incident level. Uses Task 2's output (outputs/t2_outlook_<month>.csv, the
+	avg_monthly_incidents column) when it exists; falls back to the Task 1
+	data for months Task 2 has not produced. Returns a pandas Series indexed
+	by precinct (int). Excludes EXCLUDED_PRECINCTS (see src/incidents.py) --
+	Task 2's own output already excludes them, and the Task 1 fallback below
+	goes through load_incidents(), which does too.
+	"""
+	path = os.path.join("outputs", f"t2_outlook_{calendar.month_name[month].lower()}.csv")
+	if os.path.exists(path):
+		t2 = pd.read_csv(path)
+		return t2.set_index("precinct")["avg_monthly_incidents"]
+
+	df = load_incidents()
+	monthly = df[df["month"] == month]
+	return monthly.groupby("precinct")["total_incidents"].mean()
 
 
 def build_hotels_table(hotels, rate_rows, precincts, nights=NIGHTS):
@@ -222,7 +252,7 @@ def cheapest_options(df, max_price, month, include_hostels=True):
 		return None, None
 	
 	top5 = get_top5_precincts(month)
-	outside_top5 = in_budget[in_budget["precinct"].notna() & ~in_budget["precinct"].isin(top5)]
+	outside_top5 = in_budget[in_budget["precinct"].notna() & ~in_budget["precinct"].isin(top5) & ~in_budget["precinct"].isin(EXCLUDED_PRECINCTS)]
 
 	cheapest = in_budget.iloc[0]
 	cheapest_outside = outside_top5.iloc[0] if not outside_top5.empty else None
@@ -280,6 +310,7 @@ def describe_sources(df):
 def search_hotels(check_in, nights, max_price, guests=1, n_hotels=20, live=True):
 	"""
 	Entry point for the app (Task 5). Returns (hotels table, sentence describing the price sources).
+	guests: number of adults, sent to Xotelo (prices change with group size).
 	Raises RuntimeError if no prices are available at all (API down and nothing cached).
 	"""
 	chk_in = date.fromisoformat(check_in)

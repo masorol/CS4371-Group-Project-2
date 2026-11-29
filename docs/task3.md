@@ -17,10 +17,11 @@ Task 3 evaluates how accurately two Large Language Models (LLMs) estimate report
 ## Required Files
 
 **Input:**
-- `data/neighbourhood_month.parquet`
+- `data/processed/neighbourhood_month.parquet.zip` (Task 1's output, committed zipped; extracted automatically)
 
 **Implementation:**
 - `src/task3_llm_comparison.py`
+- Reused: `src/incidents.py` (`load_incidents`, `EXCLUDED_PRECINCTS`)
 
 **Generated Outputs:**
 - `outputs/t3_llm_answers.json`
@@ -88,30 +89,15 @@ GEMINI_API_KEY=your_gemini_api_key
 
 API keys remain private (are not committed to GitHub).
 
-### 5. Add the Incident Dataset
+### 5. The Incident Dataset
 
-Place the processed Parquet file at:
-
-```text
-data/neighbourhood_month.parquet
-```
+Task 1's output is committed zipped at `data/processed/neighbourhood_month.parquet.zip` (`data/processed/` is otherwise gitignored). `load_actual()` extracts it automatically the first time it's needed, via `src.incidents.load_incidents()` — no manual unzip step required.
 
 The dataset contains aggregated monthly NYPD incident counts by precinct for 2022–2024.
 
-#### Handling Missing Months
+#### Precinct 116 is excluded
 
-`load_actual()` requires exactly 36 monthly rows (2022–2024) per precinct. If the dataset 
-has an incomplete precinct, it raises `ValueError: Incomplete precinct coverage`.
-
-**Root cause:** Some months may have no data points in the source dataset — either because 
-there were truly zero reported incidents during that month, or due to data collection issues 
-on the source end. The distinction cannot be determined from the parquet file alone.
-
-**Resolution:** Treat missing months as zero incidents (the conservative assumption). 
-This allows the analysis to proceed while making the assumption explicit:
-- Precinct 116 has 13 months with no data points (2022–2024); these are treated as 0 incidents each.
-- When running against `data/neighbourhood_month.parquet`, the code will raise the error and 
-  flag exactly which precinct/month combinations are missing, so the assumption can be reviewed.
+`load_incidents()` (in `src/incidents.py`) excludes `EXCLUDED_PRECINCTS = {116}` by default, and `load_actual()` uses it as-is. The team decided to exclude precinct 116 from the dataset and all rankings: it was newly created from parts of precincts 105 and 113 near the end of 2022–2024, so its few reported incidents reflect when it started, not the area, and would otherwise be the only precinct with incomplete monthly coverage (13 of 36 months missing). With it excluded, every remaining precinct has the full 36 months; `load_actual()` still raises `ValueError: Incomplete precinct coverage` if that ever stops being true, rather than silently filling gaps with zero, so any future gap gets investigated instead of assumed away.
 
 ## Running Task 3
 
@@ -174,6 +160,6 @@ All generated results are saved to `outputs/`.
 - The NYPD dataset uses **police precincts** rather than named neighbourhoods.
 - LLM-generated incident counts are estimates unless grounded in actual data.
 - API responses are cached to avoid unnecessary repeated requests.
-- Each precinct should have complete monthly records for 2022–2024; incomplete data must be investigated before analysis.
+- 77 precincts are evaluated (precinct 116 excluded; see "Precinct 116 is excluded" above). Each remaining precinct should have complete monthly records for 2022–2024; incomplete data must be investigated before analysis.
 - Reported incident counts should not be interpreted as direct measures of individual visitor safety.
 - The final conclusions must be written based on the actual experimental results.
