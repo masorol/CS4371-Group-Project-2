@@ -6,7 +6,7 @@ Task 8 finds attractions from OpenStreetMap, adds each one's reported-incident a
 
 **Data sources:**
 - OpenStreetMap, via the free Overpass API (attractions: museums, galleries, viewpoints, zoos, aquariums, theme parks, places tagged `tourism=attraction`, and named parks).
-- `data/processed/neighbourhood_month.parquet` (Task 1's output) — **temporary** stand-in for Task 2's per-precinct monthly incident averages.
+- Task 2's `outputs/t2_outlook_<month>.csv` for per-precinct monthly incident averages, falling back to Task 1's `data/processed/neighbourhood_month.parquet` for any month Task 2 hasn't produced (`get_precinct_month_avg` in `src/task4_hotels.py`). Either way, precinct 116 is excluded (see Notes).
 - `outputs/t4_hotels.csv` (Task 4's output) — hotel locations and cheapest nightly prices.
 - Groq (`openai/gpt-oss-120b`) for the grounded traveler summary.
 
@@ -16,12 +16,13 @@ Task 8 finds attractions from OpenStreetMap, adds each one's reported-incident a
 
 **Input:**
 - `data/precincts.geojson` (downloaded automatically by `src.geo_utils.load_precincts`)
-- `data/processed/neighbourhood_month.parquet.zip` — Task 1's output, committed zipped (`data/processed/` is otherwise gitignored). `get_precinct_month_avg`/`get_top5_precincts` extract it to `data/processed/neighbourhood_month.parquet` automatically the first time they're called; no manual unzip step needed.
+- `outputs/t2_outlook_july.csv`, `outputs/t2_outlook_december.csv` — Task 2's real per-precinct monthly averages, used when present.
+- `data/processed/neighbourhood_month.parquet.zip` — Task 1's output, committed zipped (`data/processed/` is otherwise gitignored), extracted automatically; the fallback for any month Task 2 hasn't produced.
 - `outputs/t4_hotels.csv` — **must exist before running Task 8.** Generate it with `python -m src.task4_hotels` if it's missing.
 
 **Implementation:**
 - `src/task8_attractions.py`
-- Reused from Task 4: `src/geo_utils.py` (`load_precincts`, `find_precinct`, `haversine_km`), `src/task4_hotels.py` (`get_precinct_month_avg`, `STAYS`)
+- Reused from Task 4: `src/geo_utils.py` (`load_precincts`, `find_precinct`, `haversine_km`), `src/task4_hotels.py` (`get_precinct_month_avg`, `STAYS`), `src/incidents.py` (`EXCLUDED_PRECINCTS`)
 
 **Generated Outputs** (per month, `<month>` is the plain stay month number, `7` or `12`):
 - `outputs/t8_attractions_<month>.csv`
@@ -73,7 +74,7 @@ The Overpass API is a shared, free public server that occasionally answers with 
 This:
 1. Downloads NYC precinct boundaries (cached after the first run).
 2. Runs one Overpass query for every attraction tag in the spec across all five boroughs, caches the raw response, and reuses it on later runs.
-3. Cleans the results: keeps only named elements with coordinates, deduplicates, records each one's Wikipedia/Wikidata tag, assigns a precinct with the Task 4 ray-casting code, and drops anything outside NYC.
+3. Cleans the results: keeps only named elements with coordinates, deduplicates, records each one's Wikipedia/Wikidata tag, assigns a precinct with the Task 4 ray-casting code, and drops anything outside NYC or in an excluded precinct (116).
 4. For July and December in turn: adds each attraction's precinct incident average and nearby-hotel context, scores and ranks attractions and neighbourhoods, asks Groq for a grounded summary (with the number check), and saves the three output files.
 
 ## Scoring Rules
@@ -83,7 +84,7 @@ This:
 - **up to +2**, scaled by how low its precinct's reported incidents are that month relative to the min–max range across all attractions in the dataset (fewer incidents → higher score).
 - **+1** if at least one Task 4 hotel is within 1 km — kept binary (not scaled by hotel count) so already hotel-dense areas (e.g. Midtown) aren't rewarded further for it.
 
-**Best neighbourhoods to stay in or explore** (`score_neighbourhoods`, 0–5 points), computed over all 78 NYC precincts:
+**Best neighbourhoods to stay in or explore** (`score_neighbourhoods`, 0–5 points), computed over all 77 ranked NYC precincts (precinct 116 excluded; see Notes):
 - **up to +2** for the number of attractions in the precinct, min–max scaled (more to see and do → higher).
 - **up to +2** for how low its reported incidents are that month, scaled the same way as the attraction rule (fewer incidents → higher).
 - **up to +1** for how many Task 4 hotels are within the user's budget (default $200/night), min–max scaled — capped lower than the other two factors since affordability is a convenience, not a reason to visit.
@@ -95,7 +96,7 @@ Both rules break ties deterministically (see the docstrings in `src/task8_attrac
 | File | Description |
 |---|---|
 | `t8_attractions_<month>.csv` | Every cleaned attraction for that month (name, category, coordinates, Wikipedia flag, precinct, incident average, hotels within 1 km, cheapest nearby hotel, score, rank). Sorted best-first; rows 1–10 are the Task 8 "top 10". |
-| `t8_neighbourhoods_<month>.csv` | All 78 precincts, with attraction count, incident average, in-budget hotel count, median nightly price, score and rank. Sorted best-first; rows 1–5 are the Task 8 "top 5". |
+| `t8_neighbourhoods_<month>.csv` | All 77 ranked precincts (precinct 116 excluded), with attraction count, incident average, in-budget hotel count, median nightly price, score and rank. Sorted best-first; rows 1–5 are the Task 8 "top 5". |
 | `t8_summary_<month>.md` | Data sources and retrieval times, the top 10 attractions table, the top 5 neighbourhoods table, and the grounded LLM summary (or a note that it's unavailable, if the number check failed twice). |
 
 ## Grounded Explanation and Number Check
@@ -105,7 +106,8 @@ Following the same pattern as Task 2/3: only the top 10 attractions and top 5 ne
 ## Notes
 
 - **Precincts, not named neighbourhoods.** Like Task 3/4, NYC's open data only gives NYPD precinct numbers, not named neighbourhoods, so "neighbourhood" in this project's outputs means "precinct."
-- **Task 2 stand-in.** `get_precinct_month_avg(month)` (in `src/task4_hotels.py`) is a **temporary** replacement for Person 1's real Task 2 output — the average reported incidents per precinct for a given month, computed directly from `data/processed/neighbourhood_month.parquet`. Swap it out once Task 2's official per-precinct, per-month averages exist.
+- **Precinct 116 excluded.** The team excluded precinct 116 from the dataset and all rankings: it was newly created from parts of precincts 105 and 113 near the end of 2022–2024, so its few reported incidents reflect when it started, not the area. `src/incidents.py`'s `EXCLUDED_PRECINCTS` is the single source of truth for this; `parse_attractions` drops any attraction that falls in it, and `get_precinct_month_avg`/`get_top5_precincts` already exclude it from both the Task 2 output and the Task 1 fallback. 11 attractions (all parks, in the far-southeast Queens area the new precinct covers) are dropped as a result.
+- **Task 2's real output, with a Task 1 fallback.** `get_precinct_month_avg(month)` (in `src/task4_hotels.py`) reads Task 2's `outputs/t2_outlook_<month>.csv` (`avg_monthly_incidents` column) when it exists, falling back to Task 1's `data/processed/neighbourhood_month.parquet` for any month Task 2 hasn't produced.
 - **Hotel data is the real 800-hotel run.** `outputs/t4_hotels.csv` now comes from Task 4's final batch (722 hotels with prices: 397 July, 325 December), a big improvement in coverage outside Midtown over the earlier 60-hotel test run — e.g. precinct 10 went from 0 to 3 hotels in budget, precinct 5 from 0 to 7.
 - **Responsible language.** Per the ground rules, neighbourhoods are described by their reported incidents, never as "dangerous" — both the scoring rule's framing and the LLM's system prompt enforce this.
 - **Validated precinct assignments:** Empire State Building → precinct 14; Central Park Zoo and the Metropolitan Museum of Art → precinct 22 (matching the validation points already recorded for `find_precinct` in [docs/person3_tasks4_6.md](./person3_tasks4_6.md)).

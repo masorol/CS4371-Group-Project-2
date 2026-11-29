@@ -16,11 +16,12 @@ import requests
 from dotenv import load_dotenv
 
 from src.geo_utils import load_precincts, find_precinct, haversine_km
+from src.incidents import EXCLUDED_PRECINCTS
 from src.task4_hotels import get_precinct_month_avg, STAYS
 
-# TEMPORARY: get_precinct_month_avg() stands in for Person 1's Task 2 output
-# (see src/task4_hotels.py). Swap this import for Task 2's real per-precinct,
-# per-month averages once that code exists.
+# get_precinct_month_avg() (see src/task4_hotels.py) uses Task 2's real output
+# (outputs/t2_outlook_<month>.csv) when it exists, falling back to the Task 1
+# data otherwise. Either way it already excludes EXCLUDED_PRECINCTS.
 
 CACHE_DIR = os.path.join("cache", "overpass")
 HOTELS_PATH = os.path.join("outputs", "t4_hotels.csv")
@@ -153,7 +154,9 @@ def parse_attractions(record, precincts):
 	returns the same place as more than one element, e.g. a way and a node),
 	record whether each has a Wikipedia/Wikidata tag, and assign a precinct
 	with the Task 4 ray-casting code. Attractions outside NYC (no precinct,
-	e.g. just across a state line) are dropped.
+	e.g. just across a state line) are dropped, and so are attractions in
+	EXCLUDED_PRECINCTS (precinct 116: too new to have a reliable incident
+	history, so the team excludes it from the dataset and rankings).
 	Raises ValueError if fewer than MIN_ATTRACTIONS remain (Task 8 spec minimum).
 	"""
 	elements = record["response"]["elements"]
@@ -191,10 +194,12 @@ def parse_attractions(record, precincts):
 	)
 
 	n_outside = int(df["precinct"].isna().sum())
-	df = df[df["precinct"].notna()].reset_index(drop=True)
+	n_excluded = int(df["precinct"].isin(EXCLUDED_PRECINCTS).sum())
+	df = df[df["precinct"].notna() & ~df["precinct"].isin(EXCLUDED_PRECINCTS)].reset_index(drop=True)
 
 	print(f"{len(elements)} raw elements -> {len(rows)} named with coordinates, deduped -> "
-		  f"{len(df)} inside NYC precincts ({n_outside} dropped, outside NYC)")
+		  f"{len(df)} inside NYC precincts ({n_outside} dropped outside NYC, "
+		  f"{n_excluded} dropped as excluded precincts)")
 
 	if len(df) < MIN_ATTRACTIONS:
 		raise ValueError(
@@ -232,7 +237,7 @@ def add_context(attractions, month):
 	"""
 	Add each attraction's monthly context:
 	  - incidents_avg: its precinct's average reported incidents that month
-	    (TEMPORARY Task 2 stand-in; see get_precinct_month_avg)
+	    (see get_precinct_month_avg; uses Task 2's real output when available)
 	  - hotels_within_1km: how many Task 4 hotels are within HOTEL_RADIUS_KM
 	  - cheapest_hotel_name / cheapest_hotel_nightly: the cheapest of those hotels
 	    (None if no hotel is that close)
@@ -339,10 +344,11 @@ MAX_PRICE_DEFAULT = 200  # nightly budget used when none is given (matches the a
 def build_neighbourhoods(attractions, month, max_price=MAX_PRICE_DEFAULT):
 	"""
 	One row per NYC precinct (this project's "neighbourhood" unit, since the
-	NYPD data has no named neighbourhoods -- see Task 3/4's notes):
+	NYPD data has no named neighbourhoods -- see Task 3/4's notes), excluding
+	EXCLUDED_PRECINCTS (precinct 116, too new for a reliable incident history):
 	  - n_attractions: how many Task 8 attractions are in this precinct
 	  - incidents_avg: the precinct's average reported incidents that month
-	    (TEMPORARY Task 2 stand-in; see get_precinct_month_avg)
+	    (see get_precinct_month_avg; uses Task 2's real output when available)
 	  - hotels_in_budget: Task 4 hotels in this precinct at or under max_price
 	  - median_nightly: their median nightly price (NaN if none in budget)
 	Covers every precinct with an incident average that month, not just the
@@ -605,8 +611,10 @@ def format_summary_markdown(month, top10, top5, summary_text, passed,
 	lines.append(
 		f"**Sources:** OpenStreetMap Overpass API (attractions, retrieved "
 		f"{overpass_retrieved_at}); Task 4 hotel prices (retrieved "
-		f"{hotels_retrieved_at}); Task 2 stand-in incident averages from "
-		f"`data/processed/neighbourhood_month.parquet` (NYPD data, 2022-2024). "
+		f"{hotels_retrieved_at}); incident averages from Task 2's "
+		f"`outputs/t2_outlook_{month_name.lower()}.csv` "
+		f"(falls back to Task 1's `data/processed/neighbourhood_month.parquet` "
+		f"for months Task 2 has not produced), excluding precinct 116. "
 		f"Map data (c) OpenStreetMap contributors, ODbL."
 	)
 	lines.append("")
