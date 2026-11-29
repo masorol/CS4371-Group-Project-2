@@ -659,36 +659,70 @@ def run(offline=False, data_path=DATA):
             ""
         ])
 
+    # Build the conclusion from this run's own numbers, not fixed examples,
+    # so it always matches the metrics printed above it.
+    metrics_by = {(r["model"], r["condition"]): r["metrics"] for r in all_runs}
+    groq_wo = metrics_by[("groq", "without_data")]
+    groq_w = metrics_by[("groq", "with_data")]
+    gem_wo = metrics_by[("gemini", "without_data")]
+    gem_w = metrics_by[("gemini", "with_data")]
+
+    if gem_wo["spearman_rho"] >= groq_wo["spearman_rho"]:
+        better_without, better_without_rho = "Gemini", gem_wo["spearman_rho"]
+    else:
+        better_without, better_without_rho = "Groq", groq_wo["spearman_rho"]
+
+    worse_without_err = max(
+        groq_wo["median_percentage_error"], gem_wo["median_percentage_error"]
+    )
+    best_with_err = min(
+        groq_w["median_percentage_error"], gem_w["median_percentage_error"]
+    )
+
+    if groq_w["top5_overlap"] == 5 and gem_w["top5_overlap"] == 5:
+        top5_line = "Both models correctly identified all 5 of the top 5 highest-incident precincts."
+    else:
+        top5_line = (
+            f"Groq identified {groq_w['top5_overlap']}/5 and Gemini identified "
+            f"{gem_w['top5_overlap']}/5 of the top 5 highest-incident precincts."
+        )
+
     lines.append(
         "CONCLUSION:\n\n"
         "LLMs ALONE CANNOT BE TRUSTED FOR INCIDENT DATA ACCURACY:\n"
         "Without verified incident data, both models performed poorly:\n"
-        "  • Groq (no data): Spearman ρ = 0.0953, median error = 75.13%\n"
-        "  • Gemini (no data): Spearman ρ = 0.7027, median error = 42.78%\n"
+        f"  • Groq (no data): Spearman ρ = {groq_wo['spearman_rho']}, "
+        f"median error = {groq_wo['median_percentage_error']}%\n"
+        f"  • Gemini (no data): Spearman ρ = {gem_wo['spearman_rho']}, "
+        f"median error = {gem_wo['median_percentage_error']}%\n"
         "Neither model's unaided estimates correlated reliably with actual \n"
-        "precinct safety levels. Even the better-performing Gemini (ρ=0.70) \n"
-        "fell far short of a trusted recommendation engine.\n\n"
+        f"precinct incident levels. Even the better-performing {better_without} \n"
+        f"(ρ={better_without_rho}) fell far short of a trusted recommendation engine.\n\n"
         "VERIFIED DATA TRANSFORMS MODEL ACCURACY:\n"
         "When both models were provided actual incident data, they achieved \n"
-        "near-perfect accuracy:\n"
-        "  • Groq (with data): Spearman ρ = 0.8475 → 0.0% median error\n"
-        "  • Gemini (with data): Spearman ρ = 0.9165 → 0.0% median error\n"
-        "Both models correctly identified the top 5 highest-incident precincts.\n"
+        "far better accuracy:\n"
+        f"  • Groq (with data): Spearman ρ = {groq_w['spearman_rho']} → "
+        f"{groq_w['median_percentage_error']}% median error\n"
+        f"  • Gemini (with data): Spearman ρ = {gem_w['spearman_rho']} → "
+        f"{gem_w['median_percentage_error']}% median error\n"
+        f"{top5_line}\n"
         "The dramatic improvement shows that LLMs excel at *reasoning over* \n"
         "data, not at *remembering* it accurately.\n\n"
         "WHY SAFESTAY USES VERIFIED DATA, NOT LLM MEMORY:\n"
         "SafeStay relies on verified incident data (not LLM estimates) because:\n"
         "  1. LLMs hallucinate: Without grounding, their incident estimates \n"
-        "     are unreliable and drift far from reality (75% median error).\n"
+        f"     are unreliable and drift far from reality (up to {worse_without_err}% "
+        "median error).\n"
         "  2. Users deserve transparency: Verified data is auditable and \n"
         "     documented; LLM estimates are black-box and cannot explain \n"
-        "     why a neighborhood is marked unsafe.\n"
+        "     why a precinct has more or fewer reported incidents.\n"
         "  3. Data-grounded insights are trustworthy: When an LLM reasons \n"
         "     over verified NYPD data, it produces accurate, defensible \n"
-        "     recommendations (0% error) that users can verify independently.\n\n"
+        f"     recommendations (as low as {best_with_err}% error) that users "
+        "can verify independently.\n\n"
         "RECOMMENDATION:\n"
-        "Build SafeStay's safety assessments on verified incident data from \n"
-        "authoritative sources (NYPD, public health, etc.). Use LLMs to \n"
+        "Build SafeStay's incident-level outlook on verified incident data \n"
+        "from authoritative sources (NYPD, public health, etc.). Use LLMs to \n"
         "synthesize and reason over that data—not to replace it."
     )
 
