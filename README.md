@@ -31,41 +31,49 @@ Copy `.env.example` to `.env` and fill in your keys. `.env` is git-ignored; neve
 streamlit run app.py
 ```
 
-It opens at http://localhost:8501 and has two pages:
-- **Chat**: type a request in plain English. The assistant asks a follow-up question when
-  details are missing and declines cities other than New York.
-- **Map**: pick a month and budget to see hotels (blue) and attractions (orange), with the
-  top 10 places and top 5 neighbourhoods below.
+It opens in your browser at **http://localhost:8501**.
 
-The sidebar shows which task modules are real and which still use placeholder data.
+| Page | What it does |
+|---|---|
+| 💬 **Chat** | Ask about your NYC trip in plain English. If details are missing, it asks you. It says no to other cities and topics. |
+| 🗺️ **Map** | Pick a month and budget. See hotels (blue) and places to visit (orange), plus the top 10 places and top 5 areas. |
+| 🏨 **Hotels** | Search hotels for your dates. Compare prices by booking site. See cheaper hotels within 2 km. |
+| 🧳 **Trip planner** | See the total cost of your stay, and the best places you can walk to from your hotel. |
+| 📊 **Insights** | Reported incidents by month, the best month to visit, and AI guesses vs. real data. |
 
-## Project layout
+**Try these in Chat:**
+
+- *Cheapest hotel for 3 nights from 13 July 2027, two adults, under $150 a night*
+- *Which areas had the most reported incidents in July?*
+- *Book me something nice in New York* (it will ask for your dates and budget)
+
+**Good to know:**
+
+- Prices for **13-16 July 2027** and **8-11 December 2026** are saved, so they load fast.
+  Other dates get live prices and take **2-3 minutes**.
+- The sidebar has a **Live hotel prices** switch and a **miles / km** switch.
+- The app only compares prices. It never books anything.
+
+## Task 5 and 7 files
 
 ```
-app.py                    Streamlit web app (Task 5)
-src/utils.py              LLM client, cache, throttle, call counter, number check
-src/task5_assistant.py    request parsing, validation, follow-ups, grounded answers
-src/data_api.py           single entry point to Tasks 2/4/6/8 (falls back to placeholders)
-src/placeholders.py       fake data with the agreed columns (until real modules exist)
-INTERFACES.md             the functions and columns each task must provide
-cache/                    saved API responses with retrieval times
-outputs/                  all t1_... to t8_... output files
+app.py                    the web app
+src/task5_assistant.py    reads the question, asks for missing details, writes the answer
+src/data_api.py           gets the results from Tasks 2, 4, 6 and 8 for the app
+src/utils.py              AI calls, saved API answers (cache), number check
+src/task5_transcripts.py  saves example chats to outputs/t5_transcripts.md
+src/task7_evaluation.py   tests the app with 26 questions (Task 7)
 ```
 
 ## How the assistant works (Task 5)
 
-1. The main LLM turns the message into JSON (`city, check_in, nights, guests,
-   max_price_per_night, month, preferences`, plus `intents`).
-2. Code validates every field: the city must be New York, check-in must be in the future
-   and within about 11 months, nights 1-30, guests 1-10, budget $1-$5,000, month 1-12.
-   Invalid values are dropped and asked for again. A message that names no city is taken
-   as New York, because the app covers only New York and says so on screen.
-3. Required fields depend on the request (hotels need check-in, nights, guests and budget;
-   outlook and places need a month; the best month needs nothing). Missing ones lead to a
-   follow-up question. Collected details are kept across messages in `st.session_state`.
-4. The Task 2/4/6/8 functions run, and only their results go to the LLM, as JSON.
-5. Every number in the reply must appear in that JSON (or be one the user gave). If not,
-   the LLM gets one retry; after that the app shows the tables without the summary.
+1. The AI reads the question and pulls out the details: dates, nights, guests, budget, month.
+2. Our code checks each detail. For example, the date must be in the future.
+3. If a detail is missing or wrong, the app asks the user for it.
+4. The app gets the real results from Tasks 2, 4, 6 and 8.
+5. The AI writes the answer using **only** those results.
+6. Our code checks that every number in the answer is in the results. If not, the app
+   shows the tables instead.
 
 ## Run each task
 
@@ -74,15 +82,14 @@ outputs/                  all t1_... to t8_... output files
 - Task 2: _TODO (Person 1)_
 - Task 3: _TODO (Person 2)_
 - Task 4: _TODO (Person 3)_
+- Task 5: `streamlit run app.py` (save example chats: `python -m src.task5_transcripts`)
 - Task 6: _TODO (Person 3)_
-- Task 7: _TODO (Person 4)_
+- Task 7: `python -m src.task7_evaluation`
+  - Sends 26 test questions to the app and checks the answers.
+  - Saves `outputs/t7_evaluation.csv` and `outputs/t7_summary.md`.
+  - Takes about 12 minutes (it waits between questions because of Groq's free limit).
+  - Add `--cached` to reuse saved AI answers (fast, but the times are not real).
 - Task 8: _TODO (Person 2)_
-
-## Integration checklist (after each real module is added)
-
-1. Start the app and check that the sidebar shows ✅ for the new functions.
-2. Ask a few chat questions that use that module and check the tables and sources.
-3. Rerun the Task 7 evaluation and regenerate `t5_transcripts.md` with real data.
 
 ## Task Documentation
 
@@ -95,7 +102,7 @@ for each task are available in the `docs/` folder.
 | 2 | Monthly Incident Outlook | [Task 2](docs/task2.md) |
 | 3 | LLM Crime Accuracy Comparison | [Task 3](docs/task3.md) |
 | 4 | Hotel Search | [Task 4](docs/task4.md) |
-| 5 | Natural-Language Assistant | [Task 5](docs/task5.md) |
+| 5 | Natural-Language Assistant | [Task 5](#run-the-web-app-task-5) |
 | 6 | Best Month to Visit | [Task 6](docs/task6.md) |
-| 7 | System Evaluation | [Task 7](docs/task7.md) |
+| 7 | System Evaluation | [Task 7](#run-each-task) |
 | 8 | Attractions and Neighbourhoods | [Task 8](docs/task8.md) |
