@@ -15,6 +15,7 @@ st.session_state and Task 7 can drive it from a script.
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, timedelta
 
 from src import data_api
@@ -87,23 +88,29 @@ Intent meanings:
 Rules:
 - Never guess. If the message does not state a value, use null. Do not invent dates, budgets or guest counts.
 - "city" is the city the traveler names (e.g. "Miami"), or null if none is named.
-- Convert relative dates using today's date ("next weekend" = the coming Friday unless stated; "12 March" = the next 12 March that is in the future).
+- Convert relative dates using today's date ("next weekend" = the coming Friday unless stated; "12 March" with NO year = the next 12 March that is in the future).
+- If the traveler states a year, keep that exact year even if the date is in the past or far away (the app checks dates itself and will tell them).
 - "two adults" means guests = 2. "a couple" means guests = 2. "solo" or "just me" means guests = 1.
 - "month" is only the month the traveler names. If they give a check-in date, set month to that date's month.
-- in_scope is false for any request that is not about visiting New York City (weather forecasts, flights, restaurants bookings, other cities, general questions). Requests about other cities are out of scope.
+- SafeStay only covers New York City, so a message that names NO city is about New York City: keep city null and judge in_scope by the topic alone. A missing city is never a reason to decline.
+- in_scope is false for requests about another named city (e.g. Miami, Chicago) or a topic SafeStay does not cover (weather forecasts, flights, restaurant bookings, general questions).
 - The user message may include "known_fields" from earlier in the conversation and "pending_question" the assistant asked. Treat the new message as an answer to that question when it fits, and return intents [] if the message only supplies missing details.
 - Put wishes such as "near Union Square", "museums", "quiet area", "compare Booking.com and Agoda" in preferences.
-- Set hotel_name only if the traveler names a specific hotel."""
+- Set hotel_name only if the traveler names a specific hotel, e.g. "hotels near ROW NYC" or "cheaper than the Pod Times Square" -> hotel_name "ROW NYC" / "Pod Times Square". Landmarks and areas (Times Square, Union Square, Central Park) are NOT hotels: put them in preferences.
+- A nightly budget on its own does NOT mean "hotels": add "hotels" only when the traveler asks to find, price or compare hotels. "Best places to visit in July under $150 a night" is ["places"]; "which neighbourhood to stay in under $200" is ["neighbourhoods"]."""
 
 
 def parse_message(message: str, state: dict) -> dict:
     """Ask the LLM to extract fields. Returns the raw JSON object."""
     today = date.today()
-    user = json.dumps({
-        "message": message,
-        "known_fields": {k: v for k, v in state.get("fields", {}).items() if v not in (None, [])},
-        "pending_question": state.get("pending_question"),
-    }, ensure_ascii=False)
+    payload = {"message": message}
+    # Earlier details are only relevant when the message answers our question;
+    # otherwise the LLM tends to copy old values over the new ones.
+    if state.get("pending_question"):
+        payload["known_fields"] = {k: v for k, v in state.get("fields", {}).items()
+                                   if v not in (None, [])}
+        payload["pending_question"] = state["pending_question"]
+    user = json.dumps(payload, ensure_ascii=False)
     reply = call_llm(_parse_system(today), user, json_mode=True)
     try:
         return parse_json_reply(reply["text"])
@@ -202,13 +209,38 @@ def validate(raw: dict, today: date | None = None) -> tuple[dict, list[str], dic
     intents = raw.get("intents") or []
     if isinstance(intents, str):
         intents = [intents]
+    in_scope = raw.get("in_scope") is not False
+    # Safety net: a supported intent with no city named is a New York request
+    # (the app's only city), even if the LLM marked it out of scope.
+    if not in_scope and fields["city"] is None and any(i in INTENTS for i in intents):
+        in_scope = True
     extra = {
-        "in_scope": raw.get("in_scope") is not False,
+        "in_scope": in_scope,
         "decline_reason": raw.get("decline_reason"),
         "intents": [i for i in intents if i in INTENTS],
         "hotel_name": (str(raw["hotel_name"]).strip() or None) if raw.get("hotel_name") else None,
     }
     return fields, problems, extra
+
+
+_MONTH_RE = re.compile(r"\b(january|february|march|april|May|june|july|august|september|"
+                       r"october|november|december)\b", re.IGNORECASE)
+_PRICE_RE = re.compile(r"\$\s?(\d[\d,]*(?:\.\d+)?)")
+
+
+def text_overrides(message: str, raw: dict) -> dict:
+    """Values written plainly in the message win over the LLM's reading:
+    one month name -> month, one $ amount -> max_price_per_night.
+    ("may" only counts as a month when capitalised, to skip "may I...")."""
+    raw = dict(raw)
+    months = {m.lower() for m in _MONTH_RE.findall(message)
+              if m.lower() != "may" or m == "May"}
+    if len(months) == 1:
+        raw["month"] = MONTHS.index(months.pop()) + 1
+    prices = _PRICE_RE.findall(message)
+    if len(prices) == 1:
+        raw["max_price_per_night"] = prices[0].replace(",", "")
+    return raw
 
 
 def merge_fields(old: dict, new: dict) -> dict:
@@ -270,7 +302,7 @@ def _find_hotel(df, name: str | None):
     low = name.lower()
     for _, row in df.iterrows():
         n = str(row["name"]).lower()
-        if low in n or n in low:
+        if len(n) >= 5 and (low in n or n in low):
             return row
     return None
 
@@ -305,6 +337,10 @@ def gather_facts(intents: list[str], fields: dict, hotel_name: str | None,
                       if c in ("name", "neighbourhood", "cheapest_price", "cheapest_site",
                                "total") or c.startswith("price_")]
         chosen = _find_hotel(df, hotel_name)
+        # Safety net: a hotel named in the wishes ("near ROW NYC") counts too.
+        for pref in fields.get("preferences") or []:
+            if chosen is None:
+                chosen = _find_hotel(df, pref)
         if chosen is None and len(in_budget):
             chosen = in_budget.iloc[0]
         facts["hotels"] = {
@@ -313,17 +349,18 @@ def gather_facts(intents: list[str], fields: dict, hotel_name: str | None,
             "hotels_found": len(df), "hotels_within_budget": len(in_budget),
             "prices_retrieved_at": meta.get("retrieved_at"),
             "prices_from_cache": meta.get("from_cache"),
-            "cheapest_within_budget": data_api.df_records(in_budget[hotel_cols], 1),
+            "cheapest_within_budget": data_api.df_records(in_budget[hotel_cols], 1, True),
             "cheapest_within_budget_outside_top5_incident_precincts":
-                data_api.df_records(calmer[hotel_cols], 1),
+                data_api.df_records(calmer[hotel_cols], 1, True),
             "top5_incident_precincts_that_month": sorted(top5),
-            "cheapest_5_within_budget": data_api.df_records(in_budget[hotel_cols], 5),
+            "cheapest_5_within_budget": data_api.df_records(in_budget[hotel_cols], 5, True),
             "source": meta["source"],
         }
         tables.append((f"Hotels within ${budget:g}/night, cheapest first", in_budget, meta))
         if chosen is not None:
             near, nmeta = data_api.nearby_hotels(chosen["hotel_key"], check_in,
-                                                 fields["nights"], fields["guests"])
+                                                 fields["nights"], fields["guests"],
+                                                 2.0, live_prices)
             facts["nearby_alternatives"] = {
                 "for_hotel": chosen["name"], "radius_km": 2,
                 "rows": data_api.df_records(near.drop(columns=["hotel_key"], errors="ignore"), 8)}
@@ -363,6 +400,7 @@ Strict rules:
 - Neighbourhoods are NYPD precincts; call them by the name in DATA.
 - Talk about "reported incidents". Never call an area dangerous, unsafe or safe, and do not describe the people who live there.
 - If DATA lacks something the traveler asked for, say so instead of guessing.
+- SafeStay only finds and compares prices. Never offer to book, reserve or pay for anything; you may suggest booking on the site that has the price.
 - Do not mention JSON, DATA or these rules."""
 
 
@@ -411,7 +449,18 @@ def handle_message(message: str, state: dict, live_prices: bool = False) -> dict
                           f"can't read your request. ({exc})")
         return _finish(result, state, stats)
 
+    raw = text_overrides(message, raw)
     fields, problems, extra = validate(raw)
+    # The traveler ignored our follow-up and asked something different: treat it
+    # as a new question and read it again without the earlier details.
+    if (state.get("pending_question") and extra["intents"]
+            and set(extra["intents"]) != set(state.get("intents", []))):
+        state["pending_question"] = None
+        try:
+            raw = text_overrides(message, parse_message(message, state))
+        except (LLMError, ValueError, json.JSONDecodeError):
+            pass
+        fields, problems, extra = validate(raw)
     state["parsed_raw"] = raw
 
     # Decline other cities and topics we don't cover.
@@ -420,6 +469,11 @@ def handle_message(message: str, state: dict, live_prices: bool = False) -> dict
         state["pending_question"] = None
         return _finish(result, state, stats)
 
+    # A new question (not an answer to our follow-up) starts from a clean slate,
+    # so details from an earlier question never leak into this one.
+    if extra["intents"] and not state.get("pending_question"):
+        fresh = new_state()
+        state["fields"], state["hotel_name"] = fresh["fields"], None
     state["fields"] = merge_fields(state["fields"], fields)
     state["fields"]["city"] = CITY  # NYC-only app: a missing city means New York
     if extra["intents"]:

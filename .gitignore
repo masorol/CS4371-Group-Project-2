@@ -67,3 +67,5 @@ data/processed/
 # ==========================================
 .DS_Store
 Thumbs.db
+# AI chat transcripts go in the submission ZIP only, not on GitHub
+ai_transcripts/

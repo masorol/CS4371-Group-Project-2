@@ -171,13 +171,28 @@ class LLMError(RuntimeError):
     pass
 
 
+MAX_RATE_LIMIT_WAIT = 30  # seconds; Groq's free tier allows 8,000 tokens a minute
+RATE_LIMIT_ATTEMPTS = 4
+
+
 def _post_chat(url: str, key: str, body: dict, timeout: int = 60) -> dict:
-    resp = requests.post(
-        url,
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        json=body,
-        timeout=timeout,
-    )
+    """POST one chat request. On HTTP 429 (rate limit) wait as long as the
+    provider asks (up to MAX_RATE_LIMIT_WAIT seconds) and try again, up to
+    RATE_LIMIT_ATTEMPTS times in all."""
+    for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
+        resp = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            json=body,
+            timeout=timeout,
+        )
+        if resp.status_code != 429 or attempt == RATE_LIMIT_ATTEMPTS:
+            break
+        m = re.search(r"try again in ([\d.]+)s", resp.text)
+        wait = float(m.group(1)) + 1 if m else 10.0
+        if wait > MAX_RATE_LIMIT_WAIT:
+            break
+        time.sleep(wait)
     if resp.status_code != 200:
         raise LLMError(f"{url} returned HTTP {resp.status_code}: {resp.text[:300]}")
     return resp.json()
@@ -190,6 +205,10 @@ def call_llm(system: str, user: str, json_mode: bool = False,
     Falls back to OpenRouter only if Groq fails and an OpenRouter key exists.
     Returns {"text", "provider", "model", "retrieved_at", "from_cache"}.
     """
+    # SAFESTAY_FRESH_LLM=1 (set by the Task 7 evaluation) skips cached replies so
+    # time and API calls are measured as for a new request; replies are still saved.
+    if os.environ.get("SAFESTAY_FRESH_LLM"):
+        use_cache = False
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": user}]
     attempts = []

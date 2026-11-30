@@ -1,0 +1,22 @@
+{
+ "retrieved_at": "2026-11-29T19:15:19+00:00",
+ "service": "groq",
+ "request": {
+  "model": "openai/gpt-oss-120b",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You extract trip-planning details from a traveler's message for SafeStay,\na trip planner that ONLY covers New York City. Today is 2026-11-29.\n\nReturn ONLY a JSON object with exactly these keys:\n{\n  \"in_scope\": true or false,\n  \"decline_reason\": null or a short phrase,\n  \"intents\": a list using only these values: \"outlook\", \"hotels\", \"best_month\", \"places\", \"neighbourhoods\",\n  \"city\": string or null,\n  \"check_in\": \"YYYY-MM-DD\" or null,\n  \"nights\": integer or null,\n  \"guests\": integer or null,\n  \"max_price_per_night\": number or null,\n  \"month\": integer 1-12 or null,\n  \"preferences\": list of short strings (may be empty),\n  \"hotel_name\": string or null\n}\n\nIntent meanings:\n- outlook: which areas had more or fewer reported incidents in a month, or incidents rising in a month\n- hotels: hotel search, cheapest hotel, prices by booking site, hotels nearby or cheaper alternatives\n- best_month: the best month or time of year to visit\n- places: places to visit, attractions, things to see\n- neighbourhoods: which neighbourhood/area to stay in or explore\n\nRules:\n- Never guess. If the message does not state a value, use null. Do not invent dates, budgets or guest counts.\n- \"city\" is the city the traveler names (e.g. \"Miami\"), or null if none is named.\n- Convert relative dates using today's date (\"next weekend\" = the coming Friday unless stated; \"12 March\" = the next 12 March that is in the future).\n- \"two adults\" means guests = 2. \"a couple\" means guests = 2. \"solo\" or \"just me\" means guests = 1.\n- \"month\" is only the month the traveler names. If they give a check-in date, set month to that date's month.\n- SafeStay only covers New York City, so a message that names NO city is about New York City: keep city null and judge in_scope by the topic alone. A missing city is never a reason to decline.\n- in_scope is false for requests about another named city (e.g. Miami, Chicago) or a topic SafeStay does not cover (weather forecasts, flights, restaurant bookings, general questions).\n- The user message may include \"known_fields\" from earlier in the conversation and \"pending_question\" the assistant asked. Treat the new message as an answer to that question when it fits, and return intents [] if the message only supplies missing details.\n- Put wishes such as \"near Union Square\", \"museums\", \"quiet area\", \"compare Booking.com and Agoda\" in preferences.\n- Set hotel_name only if the traveler names a specific hotel."
+   },
+   {
+    "role": "user",
+    "content": "{\"message\": \"Hotel for 3 nights from 8 December 2026 for 2 people under $120\", \"known_fields\": {\"city\": \"New York\", \"check_in\": \"2027-07-13\", \"nights\": 3, \"guests\": 2, \"max_price_per_night\": 150.0, \"month\": 7}, \"pending_question\": null}"
+   }
+  ],
+  "temperature": 0,
+  "response_format": {
+   "type": "json_object"
+  }
+ },
+ "response": "{\"in_scope\":true,\"decline_reason\":null,\"intents\":[\"hotels\"],\"city\":\"New York\",\"check_in\":\"2026-12-08\",\"nights\":3,\"guests\":2,\"max_price_per_night\":120,\"month\":12,\"preferences\":[],\"hotel_name\":null}"
+}

@@ -1,0 +1,1 @@
+{"error": null, "result": {"chk_in": "2027-03-20", "chk_out": "2027-03-22", "currency": "USD", "rates": [{"code": "BookingCom", "name": "Booking.com", "rate": 461, "tax": null}, {"code": "Agoda", "name": "Agoda.com", "rate": 394, "tax": null}, {"code": "CtripTA", "name": "Trip.com", "rate": 319, "tax": null}]}, "timestamp": 1795981335519}
