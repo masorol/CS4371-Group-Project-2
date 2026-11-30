@@ -1,6 +1,6 @@
 # Places to visit and best neighbourhoods -- December
 
-**Sources:** OpenStreetMap Overpass API (attractions, retrieved 2026-11-27T18:32:23+00:00); Task 4 hotel prices (retrieved 2026-11-27T13:14:50+00:00); Task 2 stand-in incident averages from `data/processed/neighbourhood_month.parquet` (NYPD data, 2022-2024). Map data (c) OpenStreetMap contributors, ODbL.
+**Sources:** OpenStreetMap Overpass API (attractions, retrieved 2026-11-27T18:32:23+00:00); Task 4 hotel prices (retrieved 2026-11-28T05:08:47+00:00); incident averages from Task 2's `outputs/t2_outlook_december.csv` (falls back to Task 1's `data/processed/neighbourhood_month.parquet` for months Task 2 has not produced), excluding precinct 116. Map data (c) OpenStreetMap contributors, ODbL.
 
 ## Top 10 places to visit
 
