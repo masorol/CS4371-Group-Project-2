@@ -1,5 +1,5 @@
 {
- "retrieved_at": "2026-11-29T20:29:39+00:00",
+ "retrieved_at": "2026-11-30T20:54:55+00:00",
  "service": "groq",
  "request": {
   "model": "openai/gpt-oss-120b",
@@ -15,5 +15,5 @@
   ],
   "temperature": 0
  },
- "response": "Here are some December attractions where you can stay for $150 or less per night:\n\n- **Gapstow Bridge** – Cheapest hotel: *West Side YMCA* at $121.0. Located in Precinct 22, which reports an average of 14.3 incidents.  \n- **Central Park Zoo** – Cheapest hotel: *West Side YMCA* at $121.0. Same precinct and incident level as above.  \n- **Central Park Carousel** – Cheapest hotel: *West Side YMCA* at $121.0. Precinct 22, 14.3 average incidents.  \n- **Delacorte Musical Clock** – Cheapest hotel: *West Side YMCA* at $121.0. Precinct 22, 14.3 average incidents.  \n- **Bow Bridge** – Cheapest hotel: *West Side YMCA* at $121.0. Precinct 22, 14.3 average incidents.  \n- **Bethesda Fountain** – Cheapest hotel: *West Side YMCA* at $121.0. Precinct 22, 14.3 average incidents.  \n- **Blockhouse No. 1** – Cheapest hotel: *HI New York City Hostel* at $76.0. Precinct 22, 14.3 average incidents.  \n\nNeighbourhoods with additional budget‑friendly hotels (≤ $150) include Precinct 10 (median $129.0), Precinct 5 (median $138.0), Precinct 109 (median $117.5) and Precinct 20 (median $121.0). You can compare rates and book directly on the hotel’s site."
+ "response": "Here are a few December highlights where you can stay for $150 or less per night:\n\n- **Gapstow Bridge** – located in Precinct 22, the cheapest nearby hotel is West Side YMCA at $121.0. The neighbourhood reports an average of 14.3 incidents.  \n- **Central Park Zoo** – also in Precinct 22, West Side YMCA again offers rooms for $121.0, with the same 14.3 average incidents.  \n- **Central Park Carousel** – Precinct 22, West Side YMCA $121.0, 14.3 incidents.  \n- **Delacorte Musical Clock** – Precinct 22, West Side YMCA $121.0, 14.3 incidents.  \n- **Bow Bridge** – Precinct 22, West Side YMCA $121.0, 14.3 incidents.  \n- **Bethesda Fountain** – Precinct 22, West Side YMCA $121.0, 14.3 incidents.  \n- **Blockhouse No. 1** – Precinct 22, the budget‑friendly HI New York City Hostel is $76.0, with 14.3 average incidents.\n\nIf you prefer a neighbourhood with several budget options, consider:\n\n- **Precinct 10** – 1 hotel in budget, median price $129.0, average incidents 314.7.  \n- **Precinct 5** – 1 hotel in budget, median price $138.0, average incidents 394.3.  \n- **Precinct 109** – 2 hotels in budget, median price $117.5, average incidents 902.7.  \n- **Precinct 20** – 1 hotel in budget, median price $121.0, average incidents 297.7.\n\nYou can compare these rates and book directly on the hotel’s website. Enjoy your December visit!"
 }
