@@ -191,7 +191,20 @@ Test with 5 hotels in July and a $400 budget: 4 hotels fit for 1 guest and 2 for
 | Hotels within 2 km of The FIDI Hotel | 49 (21 cheaper) | 46 (9 cheaper) |
 
 Cleaning and data notes:
-- 4 hotels in the Xotelo list had no coordinates and were skipped (the list is paged until 800 hotels with coordinates are collected). Duplicate hotel keys across pages are also skipped.
+- 4 hotels in the Xotelo list had no coordinates (`"geo": null`) and were skipped: House Zaza, Sakuratei, Sun N Sand Hotel and Times Square Suites - NYC. The list is paged until 800 hotels with coordinates are collected, so they were replaced by hotels further down the list. Duplicate hotel keys across pages are also skipped. The first 800-hotel run crashed on the first of these (`TypeError: 'NoneType' object is not subscriptable`), which is why `fetch_hotel_list` now skips and counts them.
+
+  To check this without rerunning the batch (no API calls, no outputs written):
+
+  ```powershell
+  # Count, exactly as the batch run sees it
+  python -c "from src.task4_hotels import fetch_hotel_list; h = fetch_hotel_list(800); print(len(h), 'hotels with coordinates')"
+  # -> skipped 4 hotels with no coordinates
+  # -> 800 hotels with coordinates
+
+  # Names, read straight from the cached list pages
+  python -c "import json, glob; pages = sorted(glob.glob('cache/xotelo/list_*.json'), key=lambda p: int(p.split('offset-')[1].split('.')[0])); bad = [h['name'] for p in pages for h in json.load(open(p, encoding='utf-8'))['result']['list'] if not (h.get('geo') or {}).get('latitude')]; print(len(bad), bad)"
+  # -> 4 ['House Zaza', 'Sakuratei', 'Sun N Sand Hotel', 'Times Square Suites - NYC']
+  ```
 - About half the hotels have no prices for a given stay. Xotelo returns a valid response with no rates for them, usually smaller or less-booked listings further down its ranking.
 - During the first December pass, Xotelo stopped answering after about 1,300 requests in one session: every request from hotel 600 onward failed. Failed responses are never cached, so a rerun the next morning retried only those hotels. One "connection refused" error remained, and it succeeded on a further rerun. Most retried hotels turned out to have no prices for the stay.
 - Prices change quickly. The West Side YMCA showed $121 a night for the December stay in the batch run and $99 in a live check the next morning, which is why `retrieved_at` is recorded.
