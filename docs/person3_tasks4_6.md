@@ -184,7 +184,7 @@ Test with 5 hotels in July and a $400 budget: 4 hotels fit for 1 guest and 2 for
 | Hotels fetched (with coordinates) | 800 | 800 |
 | With prices for the stay | 398 | 325 |
 | Outside NYC precincts | 1 | 2 |
-| Failed requests | 0 | 0 (after one retry run) |
+| Failed requests | 0 (after one retry run) | 0 (after two retry runs) |
 | Precincts covered (of 78) | 28 | 28 |
 | Cheapest under $150 | HI New York City Hostel (precinct 24), $70 (tied with Kama Central Park Hostel, also precinct 24) | HI New York City Hostel (precinct 24), $76 |
 | Cheapest non-hostel under $150 | New York Spirit Retreats (precinct 10), $93 | Days Inn by Wyndham Staten Island (precinct 121), $87 |
@@ -207,7 +207,7 @@ Cleaning and data notes:
   # -> 4 ['House Zaza', 'Sakuratei', 'Sun N Sand Hotel', 'Times Square Suites - NYC']
   ```
 - About half the hotels have no prices for a given stay. Xotelo returns a valid response with no rates for them, usually smaller or less-booked listings further down its ranking.
-- During the first December pass, Xotelo stopped answering after about 1,300 requests in one session: every request from hotel 600 onward failed. Failed responses are never cached, so a rerun the next morning retried only those hotels. One "connection refused" error remained, and it succeeded on a further rerun. Most retried hotels turned out to have no prices for the stay.
+- During the first December pass, Xotelo stopped answering after about 1,300 requests in one session: every request from hotel 600 onward failed. Failed responses are never cached, so a rerun the next morning retried only those hotels. One "connection refused" error remained, and it succeeded on a further rerun. July's first pass also had 2 failures, which succeeded on the first rerun. Most retried hotels turned out to have no prices for the stay.
 - Prices change quickly. The West Side YMCA showed $121 a night for the December stay in the batch run and $99 in a live check the next morning, which is why `retrieved_at` is recorded.
 
 Findings for the report:
