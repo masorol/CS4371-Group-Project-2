@@ -201,7 +201,31 @@ Findings for the report:
 - **The 60-hotel sample was misleading.** It made downtown look empty (2 hotels within 2 km of The FIDI Hotel versus 49 with 800) and picked the West Side YMCA as the cheapest option, which a larger sample overturned.
 - **The cheapest options are hostels**, whose prices may be for a bed in a shared dorm. The `is_hostel` flag and `include_hostels=False` give the cheapest private-room alternative.
 - **Price alone ignores location.** December's cheapest non-hostel is on Staten Island, far from most attractions.
-- 9 of the hotels are hostels by type or name; accommodation types also include small hotels, limited-service properties, condominiums, guest houses, resorts, a lodge and a motel.
+- **Hostels:** 7 in July and 3 in December are flagged by `is_hostel` (7 different places). The flag follows Xotelo's accommodation type or the word "hostel" in the name, and Xotelo's labels are not always intuitive: it classes the West Side YMCA, Canal Loft Hotel, NYC Empire Apartments, CityNest New York and Interfaith Retreats as hostels, and labels Kama Central Park Hostel as a hotel. Other accommodation types in the data include small hotels, limited-service properties, condominiums, guest houses, resorts, a lodge and a motel.
+- **The cheapest booking site differs by month.** Booking.com is cheapest for 195 of 398 July hotels, Agoda for 130 of 325 December hotels (see Booking-site comparison). The 60-hotel test suggested Agoda was usually cheapest, which the full run only partly supports.
+- **December is far more expensive.** The median cheapest nightly price is $327.50 in July and $826 in December, and the whole distribution shifts, not just a few outliers (see Booking-site comparison). Early December is a busy season and the stay was under two weeks away when fetched, so cheaper rooms were likely already gone.
+
+### Booking-site comparison (final run)
+
+Which booking site has the lowest price, counted over hotels (top five per month):
+
+| Site | July (of 398) | December (of 325) |
+|---|---|---|
+| Booking.com | 195 | 72 |
+| Agoda.com | 73 | 130 |
+| Vio.com | 66 | 47 |
+| Trip.com | 17 | 21 |
+| IHG | 5 | |
+| Hilton Garden Inn | | 5 |
+
+The remaining hotels are cheapest on a hotel's own site (for example Westin.com or The Peninsula); 68 site-month combinations appear in total.
+
+Cheapest nightly price per hotel, before taxes, 1 adult:
+
+| | Min | 25% | Median | 75% | Max | Mean |
+|---|---|---|---|---|---|---|
+| July | $70 | $263 | $327.50 | $456.75 | $4,250 | $418.26 |
+| December | $76 | $650 | $826 | $1,063 | $5,000 | $958.95 |
 
 ### Open decisions
 
