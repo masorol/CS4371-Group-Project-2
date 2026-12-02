@@ -194,18 +194,18 @@ Test with 5 hotels in July and a $400 budget: 4 hotels fit for 1 guest and 2 for
 Cleaning and data notes:
 - 4 hotels in the Xotelo list had no coordinates (`"geo": null`) and were skipped: House Zaza, Sakuratei, Sun N Sand Hotel and Times Square Suites - NYC. The list is paged until 800 hotels with coordinates are collected, so they were replaced by hotels further down the list. Duplicate hotel keys across pages are also skipped. The first 800-hotel run crashed on the first of these (`TypeError: 'NoneType' object is not subscriptable`), which is why `fetch_hotel_list` now skips and counts them.
 
-  To check this without rerunning the batch (no API calls, no outputs written):
+	To check this without rerunning the batch (no API calls, no outputs written):
 
-  ```powershell
-  # Count, exactly as the batch run sees it
-  python -c "from src.task4_hotels import fetch_hotel_list; h = fetch_hotel_list(800); print(len(h), 'hotels with coordinates')"
-  # -> skipped 4 hotels with no coordinates
-  # -> 800 hotels with coordinates
+	```powershell
+	# Count, exactly as the batch run sees it
+	python -c "from src.task4_hotels import fetch_hotel_list; h = fetch_hotel_list(800); print(len(h), 'hotels with coordinates')"
+	# -> skipped 4 hotels with no coordinates
+	# -> 800 hotels with coordinates
 
-  # Names, read straight from the cached list pages
-  python -c "import json, glob; pages = sorted(glob.glob('cache/xotelo/list_*.json'), key=lambda p: int(p.split('offset-')[1].split('.')[0])); bad = [h['name'] for p in pages for h in json.load(open(p, encoding='utf-8'))['result']['list'] if not (h.get('geo') or {}).get('latitude')]; print(len(bad), bad)"
-  # -> 4 ['House Zaza', 'Sakuratei', 'Sun N Sand Hotel', 'Times Square Suites - NYC']
-  ```
+	# Names, read straight from the cached list pages
+	python -c "import json, glob; pages = sorted(glob.glob('cache/xotelo/list_*.json'), key=lambda p: int(p.split('offset-')[1].split('.')[0])); bad = [h['name'] for p in pages for h in json.load(open(p, encoding='utf-8'))['result']['list'] if not (h.get('geo') or {}).get('latitude')]; print(len(bad), bad)"
+	# -> 4 ['House Zaza', 'Sakuratei', 'Sun N Sand Hotel', 'Times Square Suites - NYC']
+	```
 - About half the hotels have no prices for a given stay. Xotelo returns a valid response with no rates for them, usually smaller or less-booked listings further down its ranking.
 - During the first December pass, Xotelo stopped answering after about 1,300 requests in one session: every request from hotel 600 onward failed. Failed responses are never cached, so a rerun the next morning retried only those hotels. One "connection refused" error remained, and it succeeded on a further rerun. July's first pass also had 2 failures, which succeeded on the first rerun. Most retried hotels turned out to have no prices for the stay.
 - Prices change quickly. The West Side YMCA showed $121 a night for the December stay in the batch run and $99 in a live check the next morning, which is why `retrieved_at` is recorded.
@@ -283,25 +283,36 @@ Why these choices:
 
 ### Results
 
-| Rank | Month | Avg temp | From 70°F | Incidents per day | Score |
-|---|---|---|---|---|---|
-| 1 | September | 69.4°F | 0.6 | 1,553 | 0.704 |
-| 2 | June | 70.4°F | 0.4 | 1,608 | 0.600 |
-| 3 | August | 75.8°F | 5.8 | 1,564 | 0.588 |
-| 4 | April | 51.3°F | 18.7 | 1,473 | 0.529 |
-| 5 | May | 60.4°F | 9.6 | 1,559 | 0.527 |
-| ... | | | | | |
-| 12 | February | 37.1°F | 32.9 | 1,424 | 0.365 |
+All twelve months, from `outputs/t6_best_months.csv` (final Task 1 data):
+
+| Rank | Month | Avg temp | From 70°F | Avg monthly incidents | Incidents per day | Comfort | Low-incident | Score |
+|---|---|---|---|---|---|---|---|---|
+| 1 | September | 69.4°F | 0.6 | 46,583 | 1,553 | 0.997 | 0.265 | 0.704 |
+| 2 | June | 70.4°F | 0.4 | 48,235 | 1,608 | 1.000 | 0.000 | 0.600 |
+| 3 | August | 75.8°F | 5.8 | 48,482 | 1,564 | 0.839 | 0.211 | 0.588 |
+| 4 | April | 51.3°F | 18.7 | 44,189 | 1,473 | 0.450 | 0.649 | 0.529 |
+| 5 | May | 60.4°F | 9.6 | 48,326 | 1,559 | 0.722 | 0.235 | 0.527 |
+| 6 | July | 77.4°F | 7.4 | 49,052 | 1,582 | 0.790 | 0.123 | 0.523 |
+| 7 | October | 59.8°F | 10.2 | 48,613 | 1,568 | 0.706 | 0.191 | 0.500 |
+| 8 | December | 40.5°F | 29.5 | 43,949 | 1,418 | 0.122 | 0.915 | 0.439 |
+| 9 | March | 44.3°F | 25.7 | 45,158 | 1,457 | 0.237 | 0.727 | 0.433 |
+| 10 | November | 49.4°F | 20.6 | 45,611 | 1,520 | 0.392 | 0.421 | 0.403 |
+| 11 | January | 36.5°F | 33.5 | 43,400 | 1,400 | 0.000 | 1.000 | 0.400 |
+| 12 | February | 37.1°F | 32.9 | 40,365 | 1,424 | 0.018 | 0.886 | 0.365 |
+
+Precinct 116 is included in these city-wide totals (`load_incidents(exclude=())`); see Known data issues.
 
 **Recommendation: September, June and August.**
 
 ### Sensitivity check
 
-| Weights (comfort / reported incidents) | Top 3 |
-|---|---|
-| 60 / 40 (chosen) | September, June, August |
-| 70 / 30 | September, June, August |
-| 50 / 50 | September, April, August |
+| Weights (comfort / reported incidents) | 1st | 2nd | 3rd |
+|---|---|---|---|
+| 50 / 50 | September (69.4°F, 0.631) | April (51.3°F, 0.549) | August (75.8°F, 0.525) |
+| 60 / 40 (chosen) | September (69.4°F, 0.704) | June (70.4°F, 0.600) | August (75.8°F, 0.588) |
+| 70 / 30 | September (69.4°F, 0.777) | June (70.4°F, 0.700) | August (75.8°F, 0.651) |
+
+Scores in brackets. At 50/50, June falls to 5th (behind December), because it has the highest rate of reported incidents of any month.
 
 September and August stay in the top 3 under every weighting. June depends on the weights: it has the best weather but the highest rate of reported incidents of any month (low-incident score 0), so it drops out when reported incidents count as much as comfort, and April takes its place.
 
