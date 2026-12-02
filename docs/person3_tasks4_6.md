@@ -283,15 +283,24 @@ Why these choices:
 
 ### Results
 
-| Rank | Month | Avg temp | From 70°F | Incidents per day | Score |
-|---|---|---|---|---|---|
-| 1 | September | 69.4°F | 0.6 | 1,553 | 0.704 |
-| 2 | June | 70.4°F | 0.4 | 1,608 | 0.600 |
-| 3 | August | 75.8°F | 5.8 | 1,564 | 0.588 |
-| 4 | April | 51.3°F | 18.7 | 1,473 | 0.529 |
-| 5 | May | 60.4°F | 9.6 | 1,559 | 0.527 |
-| ... | | | | | |
-| 12 | February | 37.1°F | 32.9 | 1,424 | 0.365 |
+All twelve months, from `outputs/t6_best_months.csv` (final Task 1 data):
+
+| Rank | Month | Avg temp | From 70°F | Avg monthly incidents | Incidents per day | Comfort | Low-incident | Score |
+|---|---|---|---|---|---|---|---|---|
+| 1 | September | 69.4°F | 0.6 | 46,583 | 1,553 | 0.997 | 0.265 | 0.704 |
+| 2 | June | 70.4°F | 0.4 | 48,235 | 1,608 | 1.000 | 0.000 | 0.600 |
+| 3 | August | 75.8°F | 5.8 | 48,482 | 1,564 | 0.839 | 0.211 | 0.588 |
+| 4 | April | 51.3°F | 18.7 | 44,189 | 1,473 | 0.450 | 0.649 | 0.529 |
+| 5 | May | 60.4°F | 9.6 | 48,326 | 1,559 | 0.722 | 0.235 | 0.527 |
+| 6 | July | 77.4°F | 7.4 | 49,052 | 1,582 | 0.790 | 0.123 | 0.523 |
+| 7 | October | 59.8°F | 10.2 | 48,613 | 1,568 | 0.706 | 0.191 | 0.500 |
+| 8 | December | 40.5°F | 29.5 | 43,949 | 1,418 | 0.122 | 0.915 | 0.439 |
+| 9 | March | 44.3°F | 25.7 | 45,158 | 1,457 | 0.237 | 0.727 | 0.433 |
+| 10 | November | 49.4°F | 20.6 | 45,611 | 1,520 | 0.392 | 0.421 | 0.403 |
+| 11 | January | 36.5°F | 33.5 | 43,400 | 1,400 | 0.000 | 1.000 | 0.400 |
+| 12 | February | 37.1°F | 32.9 | 40,365 | 1,424 | 0.018 | 0.886 | 0.365 |
+
+Precinct 116 is included in these city-wide totals (`load_incidents(exclude=())`); see Known data issues.
 
 **Recommendation: September, June and August.**
 
