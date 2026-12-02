@@ -283,6 +283,8 @@ Why these choices:
 
 ### Results
 
+![Task 6 scores by month, top 3 highlighted](figures/task6_best_months.png)
+
 All twelve months, from `outputs/t6_best_months.csv` (final Task 1 data):
 
 | Rank | Month | Avg temp | From 70°F | Avg monthly incidents | Incidents per day | Comfort | Low-incident | Score |

@@ -14,4 +14,6 @@ scipy
 groq
 google-genai
 python-dotenv
+matplotlib
 tabulate
+
