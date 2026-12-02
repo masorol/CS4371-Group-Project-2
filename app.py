@@ -7,7 +7,11 @@ Hotels (Task 4 search and nearby alternatives), Insights (Tasks 2, 6 and 3).
 """
 from __future__ import annotations
 
+import base64
+from contextlib import contextmanager
 from datetime import date
+from functools import lru_cache
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -16,11 +20,13 @@ from src import data_api
 from src.task5_assistant import MONTHS, handle_message, new_state
 from src.utils import age_text, get_key
 
-st.set_page_config(page_title="SafeStay NYC", page_icon="🗽", layout="wide")
+st.set_page_config(page_title="SafeStay NYC", page_icon=":material/local_taxi:", layout="wide",
+                   initial_sidebar_state="expanded")
 
 MONTH_LABELS = [m.title() for m in MONTHS]
-HOTEL_COLOUR = "#3B82F6"       # blue
-ATTRACTION_COLOUR = "#F59E0B"  # amber
+HOTEL_COLOUR = "#0039A6"       # subway blue (A/C/E lines)
+ATTRACTION_COLOUR = "#FF6319"  # subway orange (B/D/F/M lines)
+SKYLINE_PHOTO = Path(__file__).parent / "assets" / "nyc_skyline.png"
 
 EXAMPLES = [
     "Cheapest hotel for 3 nights from 13 July 2027, two adults, under $150 a night",
@@ -31,22 +37,93 @@ EXAMPLES = [
 
 st.markdown("""
 <style>
-#MainMenu, footer, [data-testid="stToolbar"] {visibility: hidden;}
-.block-container {padding-top: 2rem; max-width: 1200px;}
-.hero {position: relative; overflow: hidden; border-radius: 18px;
-       padding: 28px 32px 30px; margin-bottom: 1.2rem; color: #fff;
-       background: linear-gradient(135deg, #1e3a8a 0%, #6d28d9 55%, #db2777 100%);}
-.hero h1 {font-size: 2.1rem; margin: 0 0 .3rem; color: #fff; position: relative; z-index: 1;}
-.hero p {margin: 0; max-width: 60%; opacity: .92; position: relative; z-index: 1;}
-.hero svg {position: absolute; right: 0; bottom: 0; height: 100%; opacity: .55;}
-@media (max-width: 700px) {.hero p {max-width: 100%;} .hero svg {opacity: .2;}}
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap');
+:root {--taxi:#F6B90E; --taxi-dark:#D99F00; --night:#0E1A2B; --ink:#16181D;
+       --paper:#F7F4EE; --card:#FFFDF8; --line:#E2D9C7;}
+#MainMenu, footer, [data-testid="stMainMenu"], [data-testid="stAppDeployButton"] {
+        visibility: hidden;}
+[data-testid="stHeader"] {background: transparent;}
+[data-testid="stExpandSidebarButton"] {visibility: visible; background: var(--taxi);
+        color: var(--ink); border-radius: 8px;}
+.block-container {padding-top: 1.6rem; max-width: 1200px;}
+h1, h2, h3, [data-testid="stHeading"] * {font-family: 'Bebas Neue', 'Inter', sans-serif !important;
+       font-weight: 400 !important; letter-spacing: .04em;}
+[data-testid="stHeading"] h3 {font-size: 1.75rem;}
+
+/* banner: night-sky navy, the skyline photo fading in on the right, taxi checker stripe */
+.hero {position: relative; overflow: hidden; border-radius: 16px; min-height: 200px;
+       margin-bottom: 1.4rem; background: var(--night); color: #F4EFE6;}
+.hero .photo {position: absolute; top: 0; bottom: 0; right: 0; width: 62%;
+       background-size: cover; background-position: center 35%;
+       -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 45%);
+       mask-image: linear-gradient(90deg, transparent 0%, #000 45%);}
+.hero .text {position: relative; z-index: 1; padding: 30px 34px 42px; max-width: 58%;}
+.hero .eyebrow {font-size: .72rem; letter-spacing: .24em; text-transform: uppercase;
+       color: var(--taxi); font-weight: 600; margin-bottom: .5rem;}
+.hero .title {font-family: 'Bebas Neue', sans-serif; font-size: 3.1rem; line-height: .95;
+       letter-spacing: .03em; color: #fff; margin-bottom: .55rem;}
+.hero .sub {opacity: .86; font-size: 1rem; line-height: 1.45;}
+.checker {position: absolute; left: 0; right: 0; bottom: 0; height: 12px;
+       background: repeating-conic-gradient(var(--ink) 0 25%, var(--taxi) 0 50%) 0 0 / 12px 12px;}
+@media (max-width: 700px) {
+  .hero .text {max-width: 100%; padding: 24px 18px 36px;}
+  .hero .photo {width: 100%; opacity: .3; -webkit-mask-image: none; mask-image: none;}
+  .hero .title {font-size: 2.3rem;}
+}
+
+/* sidebar: brand and a subway-style page list */
+[data-testid="stSidebar"] {border-right: 4px solid var(--taxi);}
+.brand {display: flex; align-items: flex-end; gap: 10px; margin: .2rem 0 .1rem;
+        font-family: 'Bebas Neue', sans-serif; font-size: 2.1rem; line-height: .9;
+        letter-spacing: .05em; color: #fff;}
+.brand span {color: var(--taxi);}
+.brand-sub {font-size: .78rem; opacity: .7; margin-bottom: .8rem;}
+.st-key-nav [role="radiogroup"] {gap: 2px;}
+.st-key-nav [role="radiogroup"] label {width: 100%; padding: 8px 12px; border-radius: 8px;
+        margin: 0; transition: background .15s;}
+.st-key-nav [role="radiogroup"] label > div:first-child {display: none;}
+.st-key-nav [role="radiogroup"] label:hover {background: rgba(246,185,14,.12);}
+.st-key-nav [role="radiogroup"] label:has(input:checked) {background: var(--taxi);}
+.st-key-nav [role="radiogroup"] label:has(input:checked) * {color: var(--ink) !important;
+        font-weight: 600;}
+
+/* buttons, cards, chips */
+[data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primary"] * {
+        color: var(--ink) !important; font-weight: 600;}
+[data-testid="stBaseButton-primary"]:hover {background: var(--taxi-dark) !important;
+        border-color: var(--taxi-dark) !important;}
+[class*="st-key-ex"] button {justify-content: flex-start; text-align: left;
+        background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--taxi);}
+[class*="st-key-ex"] button:hover {border-color: var(--taxi); color: var(--ink);}
+[data-testid="stMetric"] {background: var(--card); border: 1px solid var(--line);
+        border-left: 4px solid var(--taxi); border-radius: 10px; padding: 12px 16px;}
+[data-testid="stMetricValue"] {font-size: 1.5rem;}
 .chip {display: inline-block; padding: 2px 12px; margin: 2px 4px 2px 0;
        border-radius: 999px; font-size: .85rem;
-       background: rgba(59,130,246,.12); border: 1px solid rgba(59,130,246,.35);}
-.verified {font-size: .8rem; opacity: .7;}
+       background: rgba(246,185,14,.18); border: 1px solid rgba(217,159,0,.55);}
 .legend-dot {display:inline-block; width:11px; height:11px; border-radius:50%;
              margin: 0 6px 0 14px; vertical-align: middle;}
-[data-testid="stMetricValue"] {font-size: 1.5rem;}
+
+/* loading: a yellow cab driving on a moving road */
+.taxi-loader {display: flex; align-items: center; gap: 16px; padding: 6px 2px;}
+.taxi-road {position: relative; width: 150px; height: 58px; overflow: hidden; flex: none;}
+.taxi-road .taxi {position: absolute; left: 22px; bottom: 7px; width: 112px;
+       animation: taxi-bob .4s ease-in-out infinite alternate;}
+.taxi-road::after {content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 3px;
+       background: repeating-linear-gradient(90deg, var(--ink) 0 16px, transparent 16px 28px);
+       animation: taxi-road .45s linear infinite;}
+.taxi-road::before {content: ""; position: absolute; left: 0; top: 24px; width: 20px; height: 15px;
+       opacity: .35; background: repeating-linear-gradient(180deg, var(--ink) 0 2px, transparent 2px 6px);}
+.taxi .wheel {transform-box: fill-box; transform-origin: center;
+       animation: taxi-spin .45s linear infinite;}
+.taxi-text {font-weight: 600;}
+.taxi-text small {display: block; font-weight: 400; opacity: .65;}
+@keyframes taxi-road {to {background-position: -28px 0;}}
+@keyframes taxi-bob {to {transform: translateY(-2px);}}
+@keyframes taxi-spin {to {transform: rotate(360deg);}}
+@media (prefers-reduced-motion: reduce) {
+  .taxi-road .taxi, .taxi-road::after, .taxi .wheel {animation: none;}
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -128,7 +205,7 @@ def show_table(df: pd.DataFrame, meta: dict, title: str | None = None,
         st.dataframe(table, hide_index=True, width="stretch", column_config=config)
         st.caption(source_caption(meta))
         if meta.get("note"):
-            st.caption(f"ℹ️ {meta['note']}")
+            st.caption(f":material/info: {meta['note']}")
     if title:
         with st.expander(title, expanded=expanded):
             body()
@@ -136,29 +213,67 @@ def show_table(df: pd.DataFrame, meta: dict, title: str | None = None,
         body()
 
 
-# Our own simple Manhattan skyline drawing (no external images needed offline).
-SKYLINE_SVG = """<svg viewBox="0 0 420 160" preserveAspectRatio="xMaxYMax meet"
- xmlns="http://www.w3.org/2000/svg" fill="#0b1026">
-<rect x="0" y="105" width="34" height="55"/><rect x="38" y="80" width="28" height="80"/>
-<rect x="70" y="95" width="36" height="65"/><rect x="110" y="60" width="26" height="100"/>
-<polygon points="140,160 140,50 152,38 164,50 164,160"/><rect x="151" y="18" width="2" height="22"/>
-<rect x="168" y="88" width="30" height="72"/>
-<polygon points="204,160 204,62 212,62 212,48 220,48 220,34 228,34 228,48 236,48 236,62 244,62 244,160"/>
-<rect x="223" y="6" width="3" height="30"/>
-<rect x="248" y="92" width="32" height="68"/><rect x="284" y="70" width="24" height="90"/>
-<polygon points="312,160 312,58 324,40 336,58 336,160"/><rect x="323" y="26" width="2" height="16"/>
-<rect x="340" y="100" width="34" height="60"/><rect x="378" y="84" width="42" height="76"/>
-<g fill="#fde68a" opacity=".7"><rect x="44" y="90" width="4" height="4"/><rect x="56" y="104" width="4" height="4"/>
-<rect x="116" y="74" width="4" height="4"/><rect x="126" y="96" width="4" height="4"/>
-<rect x="214" y="80" width="4" height="4"/><rect x="230" y="100" width="4" height="4"/>
-<rect x="290" y="86" width="4" height="4"/><rect x="298" y="110" width="4" height="4"/>
-<rect x="386" y="98" width="4" height="4"/><rect x="404" y="118" width="4" height="4"/></g>
-</svg>"""
+@lru_cache(maxsize=1)
+def skyline_photo_css() -> str:
+    """The skyline photo as an inline CSS background (empty if the file is missing)."""
+    try:
+        data = base64.b64encode(SKYLINE_PHOTO.read_bytes()).decode()
+    except OSError:
+        return ""
+    return f"background-image: url(data:image/png;base64,{data});"
 
 
-def hero(title: str, subtitle: str) -> None:
-    st.markdown(f"<div class='hero'>{SKYLINE_SVG}<h1>{title}</h1><p>{subtitle}</p></div>",
-                unsafe_allow_html=True)
+def hero(title: str, subtitle: str, eyebrow: str = "New York City") -> None:
+    st.markdown(
+        f"<div class='hero'><div class='photo' style='{skyline_photo_css()}'></div>"
+        f"<div class='text'><div class='eyebrow'>{eyebrow}</div>"
+        f"<div class='title'>{title}</div><div class='sub'>{subtitle}</div></div>"
+        "<div class='checker'></div></div>",
+        unsafe_allow_html=True)
+
+
+# Empire State Building mark for the sidebar brand.
+EMPIRE_SVG = ("<svg viewBox='0 0 24 48' width='22' height='44' fill='#F6B90E' "
+              "xmlns='http://www.w3.org/2000/svg'><rect x='11.4' y='0' width='1.2' height='9'/>"
+              "<rect x='10' y='8' width='4' height='5'/><rect x='8.5' y='12' width='7' height='6'/>"
+              "<rect x='7' y='17' width='10' height='8'/><rect x='5' y='24' width='14' height='24'/>"
+              "</svg>")
+
+# A side-view yellow cab, drawn here so it needs no image file.
+_CHECKS = "".join(f"<rect x='{x}' y='{31 + 3 * (i % 2)}' width='3' height='3' fill='#16181D'/>"
+                  f"<rect x='{x}' y='{34 - 3 * (i % 2)}' width='3' height='3' fill='#F6B90E'/>"
+                  for i, x in enumerate(range(10, 108, 3)))
+_WHEEL = ("<g class='wheel'><circle cx='{cx}' cy='44' r='9' fill='#16181D'/>"
+          "<rect x='{sx}' y='36' width='1.6' height='16' fill='#6B6B6B'/>"
+          "<circle cx='{cx}' cy='44' r='3.5' fill='#D9D4C7'/></g>")
+TAXI_SVG = ("<svg class='taxi' viewBox='0 0 120 56' xmlns='http://www.w3.org/2000/svg'>"
+            "<rect x='51' y='2' width='20' height='8' rx='2' fill='#16181D'/>"
+            "<text x='61' y='8.3' font-size='5.6' font-family='Inter,Arial' font-weight='700' "
+            "fill='#F6B90E' text-anchor='middle'>TAXI</text>"
+            "<path d='M28 23 L41 11 H82 L96 23 Z' fill='#F6B90E'/>"
+            "<path d='M37 22 L44.5 14 H59 V22 Z' fill='#CFE6F2'/>"
+            "<path d='M63 22 V14 H79 L88 22 Z' fill='#CFE6F2'/>"
+            "<rect x='4' y='22' width='112' height='21' rx='7' fill='#F6B90E'/>"
+            + _CHECKS +
+            "<line x1='61' y1='23' x2='61' y2='42' stroke='#C99400' stroke-width='1'/>"
+            "<rect x='110' y='26' width='6' height='5' rx='1.5' fill='#FFF6C8'/>"
+            "<rect x='4' y='26' width='4' height='5' rx='1.5' fill='#EE352E'/>"
+            + _WHEEL.format(cx=30, sx=29.2) + _WHEEL.format(cx=90, sx=89.2) +
+            "</svg>")
+
+
+@contextmanager
+def taxi_loading(text: str, detail: str = ""):
+    """Shows a driving taxi while the block runs (used instead of st.spinner)."""
+    slot = st.empty()
+    small = f"<small>{detail}</small>" if detail else ""
+    slot.markdown(f"<div class='taxi-loader'><div class='taxi-road'>{TAXI_SVG}</div>"
+                  f"<div class='taxi-text'>{text}{small}</div></div>",
+                  unsafe_allow_html=True)
+    try:
+        yield
+    finally:
+        slot.empty()
 
 
 # ---------------------------------------------------------------- units
@@ -205,13 +320,16 @@ if "conv" not in st.session_state:
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.markdown("## 🗽 SafeStay NYC")
-    st.caption("Plan a New York stay from open city data.")
-    page = st.radio("Page", ["💬 Chat", "🗺️ Map", "🏨 Hotels", "🧳 Trip planner",
-                             "📊 Insights"],
-                    label_visibility="collapsed")
+    st.markdown(f"<div class='brand'>{EMPIRE_SVG}<div>SafeStay <span>NYC</span></div></div>"
+                "<div class='brand-sub'>Plan a New York stay from open city data.</div>",
+                unsafe_allow_html=True)
+    with st.container(key="nav"):
+        page = st.radio("Page", [":material/forum: Chat", ":material/map: Map",
+                                 ":material/hotel: Hotels", ":material/luggage: Trip planner",
+                                 ":material/insights: Insights"],
+                        label_visibility="collapsed")
     st.divider()
-    if st.button("New conversation", icon="🔄", width="stretch"):
+    if st.button("New conversation", icon=":material/refresh:", width="stretch"):
         st.session_state.conv = new_state()
         st.session_state.messages = []
         st.rerun()
@@ -234,19 +352,19 @@ with st.sidebar:
         st.caption("Reported incidents are not a measure of personal risk. SafeStay "
                    "compares prices only; it never books or takes payments.")
         for name, real in data_api.status().items():
-            st.caption(f"{'✅' if real else '🟡'} {name}")
+            st.caption(f"{':green[●]' if real else ':orange[●]'} {name}")
 
 
 # ---------------------------------------------------------------- chat page
 def render_message(msg: dict) -> None:
-    with st.chat_message(msg["role"], avatar="🧳" if msg["role"] == "user" else "🗽"):
+    avatar = ":material/person:" if msg["role"] == "user" else ":material/local_taxi:"
+    with st.chat_message(msg["role"], avatar=avatar):
         st.markdown(msg["text"])
         for i, (title, df, meta) in enumerate(msg.get("tables", [])):
             show_table(df, meta, title, expanded=(msg.get("checked") is False and i == 0))
         nc = msg.get("number_check")
         if nc and nc.get("passed"):
-            st.markdown("<span class='verified'>✓ Every number checked against the data</span>",
-                        unsafe_allow_html=True)
+            st.caption(":green[:material/verified:] Every number checked against the data")
 
 
 def details_chips(fields: dict) -> str:
@@ -270,7 +388,7 @@ def details_chips(fields: dict) -> str:
 def chat_page() -> None:
     hero("Plan your New York stay",
          "Ask about hotel prices, reported incidents by month, the best month to visit, "
-         "or places to see.")
+         "or places to see.", eyebrow="Trip assistant")
 
     if not st.session_state.messages:
         st.markdown("**Try one of these:**")
@@ -292,7 +410,8 @@ def chat_page() -> None:
         user_msg = {"role": "user", "text": prompt}
         st.session_state.messages.append(user_msg)
         render_message(user_msg)
-        with st.spinner("Looking that up..."):
+        with taxi_loading("Hailing a cab to the data...",
+                          "Reading your question and checking the numbers"):
             result = handle_message(prompt, st.session_state.conv, live_prices=live)
         st.session_state.messages.append({
             "role": "assistant", "text": result["text"], "type": result["type"],
@@ -304,15 +423,16 @@ def chat_page() -> None:
 
 # ---------------------------------------------------------------- map page
 def map_page() -> None:
-    hero("Map: hotels and places to visit",
-         "Pick a month and a nightly budget to see hotels and the best-ranked places.")
+    hero("Hotels and places to visit",
+         "Pick a month and a nightly budget to see hotels and the best-ranked places.",
+         eyebrow="Map")
     c1, c2 = st.columns(2)
     month_label = c1.selectbox("Month", MONTH_LABELS, index=6)
     budget = c2.number_input("Max price per night (USD)", min_value=20, max_value=2000,
                              value=200, step=10)
     month = MONTH_LABELS.index(month_label) + 1
 
-    with st.spinner("Loading hotels and attractions..."):
+    with taxi_loading("Loading hotels and places..."):
         hotels, hmeta, attractions, ameta, nbhds, nmeta = cached_map_data(month, float(budget))
     in_budget = hotels[hotels["cheapest_price"] <= budget]
 
@@ -348,7 +468,8 @@ def map_page() -> None:
 
 # ---------------------------------------------------------------- hotels page
 def hotels_page() -> None:
-    hero("Hotel search", "Compare prices by booking site and find cheaper hotels nearby.")
+    hero("Hotel search", "Compare prices by booking site and find cheaper hotels nearby.",
+         eyebrow="Hotels")
     c1, c2, c3, c4 = st.columns(4)
     check_in = c1.date_input("Check-in", value=date(2027, 7, 13), min_value=date.today())
     nights = c2.number_input("Nights", min_value=1, max_value=14, value=3)
@@ -358,7 +479,7 @@ def hotels_page() -> None:
     c1, c2 = st.columns([3, 1])
     mode = c1.radio("Prices", ["Cached", "Live (asks Xotelo now, about 20 hotels)"],
                     horizontal=True)
-    if c2.button("Search hotels", type="primary", icon="🔎", width="stretch"):
+    if c2.button("Search hotels", type="primary", icon=":material/search:", width="stretch"):
         st.session_state.hotel_search = (check_in, int(nights), int(guests),
                                          mode.startswith("Live"))
     if "hotel_search" not in st.session_state:
@@ -367,14 +488,16 @@ def hotels_page() -> None:
         return
 
     s_in, s_nights, s_guests, s_live = st.session_state.hotel_search
-    with st.spinner("Fetching live prices from Xotelo..." if s_live else "Loading cached prices..."):
+    with (taxi_loading("Fetching live prices from Xotelo...", "This can take a couple of minutes")
+          if s_live else taxi_loading("Loading cached prices...")):
         hotels, meta = data_api.search_hotels(s_in, s_nights, s_guests, None, s_live)
     in_budget = hotels[hotels["cheapest_price"] <= budget]
 
     if meta.get("from_cache"):
-        st.caption(f"🗂️ CACHED prices, retrieved {age_text(meta.get('retrieved_at'))}")
+        st.caption(f":material/inventory_2: CACHED prices, retrieved "
+                   f"{age_text(meta.get('retrieved_at'))}")
     else:
-        st.caption("⚡ LIVE prices, just retrieved from Xotelo")
+        st.caption(":material/bolt: LIVE prices, just retrieved from Xotelo")
 
     outlook, _ = cached_outlook(s_in.month)
     top5 = set(outlook[outlook["list_type"] == "most"]["precinct"])
@@ -410,7 +533,7 @@ def trip_page() -> None:
     """Extras built on Tasks 4 and 8: trip cost summary and a walking day plan."""
     hero("Trip planner",
          "See what your stay costs in total, then the best places within walking "
-         "distance of your hotel.")
+         "distance of your hotel.", eyebrow="Trip planner")
     c1, c2, c3, c4 = st.columns(4)
     check_in = c1.date_input("Check-in", value=date(2027, 7, 13), min_value=date.today(),
                              key="trip_in")
@@ -418,7 +541,7 @@ def trip_page() -> None:
     guests = c3.number_input("Guests", min_value=1, max_value=6, value=2, key="trip_guests")
     budget = c4.number_input("Max price per night (USD)", min_value=20, max_value=2000,
                              value=150, step=10, key="trip_budget")
-    if st.button("Plan my trip", type="primary", icon="🧳"):
+    if st.button("Plan my trip", type="primary", icon=":material/route:"):
         st.session_state.trip_search = (check_in, int(nights), int(guests), float(budget))
     if "trip_search" not in st.session_state:
         st.info("Choose your stay and press **Plan my trip**. Cached prices exist for "
@@ -427,7 +550,7 @@ def trip_page() -> None:
         return
 
     s_in, s_nights, s_guests, s_budget = st.session_state.trip_search
-    with st.spinner("Loading hotel prices..."):
+    with taxi_loading("Loading hotel prices..."):
         hotels, meta = data_api.search_hotels(s_in, s_nights, s_guests, None, live)
     in_budget = hotels[hotels["cheapest_price"] <= s_budget]
     outlook, _ = cached_outlook(s_in.month)
@@ -457,7 +580,7 @@ WALK_SPEED_KMH = 5.0   # typical walking pace, used only to show minutes
 def trip_cost_card(cheapest, calmer, nights: int, guests: int, meta: dict) -> None:
     """Trip cost summary from the Task 4 prices: total for the stay, and what the
     cheapest hotel outside the month's top-5 incident precincts costs by comparison."""
-    st.subheader("🧾 Trip cost summary")
+    st.subheader("Trip cost summary")
     c1, c2 = st.columns(2)
     with c1.container(border=True):
         st.markdown(f"**Cheapest overall:** {cheapest['name']} ({cheapest['neighbourhood']})")
@@ -495,7 +618,7 @@ def day_plan(hotel, month: int) -> None:
     """Day plan: the best-ranked Task 8 places within walking distance of a hotel,
     with distances from the Task 4 haversine function."""
     from src.geo_utils import haversine_km
-    st.subheader(f"🚶 Day plan near {hotel['name']}")
+    st.subheader(f"Day plan near {hotel['name']}")
     attractions, ameta = cached_attractions(month)
     df = attractions.copy()
     df["distance_km"] = [round(haversine_km(hotel["lat"], hotel["lon"], lat, lon), 2)
@@ -524,18 +647,21 @@ def day_plan(hotel, month: int) -> None:
         ], ignore_index=True)
         st.map(points, latitude="lat", longitude="lon", color="color", size="size",
                height=260, zoom=14)
-        st.caption("Blue: your hotel · Amber: places. Map © OpenStreetMap contributors.")
+        st.caption("Blue: your hotel · Orange: places. Map © OpenStreetMap contributors.")
 
 
 # ---------------------------------------------------------------- insights page
 def insights_page() -> None:
     hero("Insights from the data",
-         "Reported incidents by month, the best month to visit, and how far LLMs can be trusted.")
-    tab2, tab6, tab3 = st.tabs(["📅 Monthly outlook", "🌤️ Best month", "🤖 LLM vs data"])
+         "Reported incidents by month, the best month to visit, and how far LLMs can be trusted.",
+         eyebrow="Insights")
+    tab2, tab6, tab3 = st.tabs([":material/calendar_month: Monthly outlook",
+                                ":material/wb_sunny: Best month",
+                                ":material/smart_toy: LLM vs data"])
     with tab2:
         month_label = st.selectbox("Month", MONTH_LABELS, index=6, key="outlook_month")
         month = MONTH_LABELS.index(month_label) + 1
-        with st.spinner("Computing the outlook..."):
+        with taxi_loading("Computing the outlook..."):
             df, meta = cached_outlook(month)
         st.caption(f"Average reported incidents per precinct in {month_label}, 2022-2024. "
                    "Reported incidents are not a measure of personal risk.")

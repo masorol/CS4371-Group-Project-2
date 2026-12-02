@@ -144,7 +144,10 @@ LIVE_HOTEL_COUNT = 20   # live searches use 20 hotels so they finish in about a 
 
 def _hotels_to_interface(raw: pd.DataFrame) -> pd.DataFrame:
     """Task 4 columns -> INTERFACES.md columns (extra columns are kept)."""
-    df = raw.copy()
+    # Drop hotels whose Xotelo coordinates fall outside every NYC precinct: they are
+    # wrong locations (e.g. "Umbrella Hotel Brooklyn" at -2.6, 29.7 in Rwanda), so
+    # they would show on the wrong continent and have no precinct to compare.
+    df = raw[raw["precinct"].notna()].copy()
     df["neighbourhood"] = df["precinct"].map(precinct_name)
     df["cheapest_price"] = df["cheapest_nightly"].astype(float)
     df["total"] = df["total_stay"].astype(float)

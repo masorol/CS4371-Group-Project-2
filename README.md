@@ -102,7 +102,7 @@ for each task are available in the `docs/` folder.
 | 2 | Monthly Incident Outlook | [Task 2](docs/task2.md) |
 | 3 | LLM Crime Accuracy Comparison | [Task 3](docs/task3.md) |
 | 4 | Hotel Search | [Task 4](docs/task4.md) |
-| 5 | Natural-Language Assistant | [Task 5](#run-the-web-app-task-5) |
+| 5 | Natural-Language Assistant | [Task 5](#run-the-web-app-task-5), [Extras: methods and calculations](docs/task5_extras.md) |
 | 6 | Best Month to Visit | [Task 6](docs/task6.md) |
 | 7 | System Evaluation | [Task 7](#run-each-task) |
 | 8 | Attractions and Neighbourhoods | [Task 8](docs/task8.md) |
