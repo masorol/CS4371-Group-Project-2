@@ -4,14 +4,16 @@ SAFESTAY TASK 1 - DATA SUMMARY
 SOURCE DATA
 NYC Open Data - NYPD Complaint Data Historic
 Dataset ID: qgea-i56i
+Data retrieved (UTC): 2026-11-28T19:56:27.160235+00:00 to 2026-11-29T12:27:01.617163+00:00
+Page-level retrieval log: /app/data/raw/nypd_complaints_2022_2024_with_coordinates.manifest.jsonl
 Downloaded API staging file: /app/data/raw/nypd_complaints_2022_2024_with_coordinates.jsonl
 Raw, uncleaned Parquet: /app/data/raw/nypd_complaints_2022_2024.parquet
 
 CLEANING RESULTS (SEQUENTIAL COUNTS)
-Starting records: 2,531,274
+Starting records: 1,659,637
 Missing complaint IDs removed: 0
-Rows after missing-ID removal: 2,531,274
-Duplicate reports removed: 871,638
+Rows after missing-ID removal: 1,659,637
+Duplicate reports removed: 1
 Rows after deduplication: 1,659,636
 Missing/unparseable dates removed: 655
 Rows after date removal: 1,658,981
@@ -40,7 +42,7 @@ Last occurrence date: 2024-12-31
 Requested date range: 2022-01-01 through 2024-12-31
 
 GEOGRAPHIC COVERAGE
-Number of precincts: 78
+Number of neighbourhoods (NYPD precincts): 78
 Geographic unit: NYPD precinct (addr_pct_cd), as approved for this project.
 
 OFFENSE CATEGORY COUNTS
