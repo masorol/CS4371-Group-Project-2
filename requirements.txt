@@ -17,3 +17,4 @@ python-dotenv
 matplotlib
 tabulate
 
+streamlit==1.67.0

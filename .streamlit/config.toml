@@ -1,0 +1,20 @@
+# SafeStay NYC theme: taxi yellow, night-sky navy, NYC subway line colours.
+[theme]
+base = "light"
+primaryColor = "#F6B90E"            # taxi yellow
+backgroundColor = "#F7F4EE"         # paper
+secondaryBackgroundColor = "#EDE7DB"
+textColor = "#16181D"
+linkColor = "#0039A6"               # subway blue (A/C/E)
+borderColor = "#DDD5C6"
+baseRadius = "10px"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Bebas Neue:https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap"
+# subway lines: A/C/E blue, B/D/F/M orange, G green, 1/2/3 red, 7 purple, taxi
+chartCategoricalColors = ["#0039A6", "#FF6319", "#6CBE45", "#EE352E", "#B933AD", "#F6B90E"]
+
+[theme.sidebar]
+backgroundColor = "#0E1A2B"         # night sky
+secondaryBackgroundColor = "#1A2A40"
+textColor = "#F4EFE6"
+borderColor = "#2A3B55"

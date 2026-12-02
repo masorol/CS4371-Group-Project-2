@@ -226,6 +226,11 @@ def load_hotels(month, path=HOTELS_PATH):
 	df = pd.read_csv(path)
 	cols = ["hotel_key", "name", "lat", "lon", "precinct", "cheapest_nightly",
 			"cheapest_site", "retrieved_at"]
+	# Task 4 priced two stays (July, December). For any other month the app
+	# asks for, use the closest priced stay instead of an empty hotel list.
+	stay_months = df["stay_month"].unique()
+	if month not in stay_months:
+		month = min(stay_months, key=lambda m: min(abs(m - month), 12 - abs(m - month)))
 	return df.loc[df["stay_month"] == month, cols].reset_index(drop=True)
 
 
