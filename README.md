@@ -96,14 +96,25 @@ src/task7_evaluation.py   tests the app with 26 questions (Task 7)
   - Saves `outputs/t3_llm_answers.json`, `outputs/t3_comparison.csv` and `outputs/t3_metrics.txt`.
   - Add `--offline` to reuse the cached API responses in `cache/t3/` (no API calls).
   - Add `--self-test` to test the validation and metrics without any API calls.
-- Task 4: _TODO (Person 3)_
+
+- Task 4: `python -m src.task4_hotels`
+  - Fetches up to 800 NYC hotels and their nightly prices by booking site from the free Xotelo API (no key needed) for the July and December stays, assigns each hotel a precinct with the ray-casting code, finds the cheapest options in and outside Task 2's top-5 precincts, and lists nearby alternatives within 2 km.
+  - Saves `outputs/t4_hotels.csv` and `outputs/t4_nearby.csv`.
+  - Only fetches what is missing from `cache/xotelo/`, so an interrupted or rate-limited run can simply be rerun; the committed cache covers both stays, so the outputs can be rebuilt without calling Xotelo at all.
+  - Prices are for 1 adult; `retrieved_at` records when each price was fetched.
+ 
 - Task 5: `streamlit run app.py` (save example chats: `python -m src.task5_transcripts`)
-- Task 6: _TODO (Person 3)_
+
+- Task 6: `python -m src.task6_best_months`
+  - Combines `data/city_temperature.csv` with the Task 1 incident table to rank all 12 months by comfort (distance from 70 °F) and reported incident levels, and recommends the top three. No API calls.
+  - Saves `outputs/t6_best_months.csv` (one row per month, best first).
+
 - Task 7: `python -m src.task7_evaluation`
   - Sends 26 test questions to the app and checks the answers.
   - Saves `outputs/t7_evaluation.csv` and `outputs/t7_summary.md`.
   - Takes about 12 minutes (it waits between questions because of Groq's free limit).
   - Add `--cached` to reuse saved AI answers (fast, but the times are not real).
+ 
 - Task 8: `python -m src.task8_attractions`
   - Needs `outputs/t4_hotels.csv` to exist first (run Task 4 if it is missing) and `GROQ_API_KEY` in `.env`.
   - Fetches NYC attractions from the Overpass API (reuses `cache/overpass/` after the first run), scores places and precincts for July and December, and asks Groq for a number-checked summary.
