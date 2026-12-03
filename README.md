@@ -80,7 +80,11 @@ src/task7_evaluation.py   tests the app with 26 questions (Task 7)
 <!-- Each owner: add the command for your task here. -->
 - Task 1: _TODO (Person 1)_
 - Task 2: _TODO (Person 1)_
-- Task 3: _TODO (Person 2)_
+- Task 3: `python -m src.task3_llm_comparison`
+  - Asks Groq (`gpt-oss-120b`) and Gemini (`gemini-3.5-flash-lite`) to rate all 77 precincts and estimate monthly incidents, with and without the real Task 1 data (needs `GROQ_API_KEY` and `GEMINI_API_KEY` in `.env`).
+  - Saves `outputs/t3_llm_answers.json`, `outputs/t3_comparison.csv` and `outputs/t3_metrics.txt`.
+  - Add `--offline` to reuse the cached API responses in `cache/t3/` (no API calls).
+  - Add `--self-test` to test the validation and metrics without any API calls.
 - Task 4: _TODO (Person 3)_
 - Task 5: `streamlit run app.py` (save example chats: `python -m src.task5_transcripts`)
 - Task 6: _TODO (Person 3)_
@@ -89,7 +93,10 @@ src/task7_evaluation.py   tests the app with 26 questions (Task 7)
   - Saves `outputs/t7_evaluation.csv` and `outputs/t7_summary.md`.
   - Takes about 12 minutes (it waits between questions because of Groq's free limit).
   - Add `--cached` to reuse saved AI answers (fast, but the times are not real).
-- Task 8: _TODO (Person 2)_
+- Task 8: `python -m src.task8_attractions`
+  - Needs `outputs/t4_hotels.csv` to exist first (run Task 4 if it is missing) and `GROQ_API_KEY` in `.env`.
+  - Fetches NYC attractions from the Overpass API (reuses `cache/overpass/` after the first run), scores places and precincts for July and December, and asks Groq for a number-checked summary.
+  - Saves `outputs/t8_attractions_<7|12>.csv`, `outputs/t8_neighbourhoods_<7|12>.csv` and `outputs/t8_summary_<7|12>.md`.
 
 ## Task Documentation
 
