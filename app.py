@@ -422,6 +422,52 @@ def chat_page() -> None:
 
 
 # ---------------------------------------------------------------- map page
+def _rgb(hex_colour: str) -> list[int]:
+    h = hex_colour.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)] + [220]
+
+
+def _money(v) -> str:
+    return f"${v:,.0f}" if pd.notna(v) else "no price"
+
+
+def map_deck(hotels: pd.DataFrame, attractions: pd.DataFrame):
+    """pydeck map with hover tooltips: name, kind and nightly price."""
+    import pydeck as pdk
+
+    h = hotels.dropna(subset=["lat", "lon"])
+    h = pd.DataFrame({
+        "lat": h["lat"], "lon": h["lon"], "name": h["name"], "kind": "Hotel",
+        "price": [f"{_money(p)}/night" + (f" on {s}" if pd.notna(s) else "")
+                  for p, s in zip(h["cheapest_price"],
+                                  h.get("cheapest_site", pd.Series(pd.NA, index=h.index)))],
+        "color": [_rgb(HOTEL_COLOUR)] * len(h), "radius": 70})
+    a = attractions.dropna(subset=["lat", "lon"])
+    a = pd.DataFrame({
+        "lat": a["lat"], "lon": a["lon"], "name": a["name"],
+        "kind": a.get("category", "place").astype(str).str.replace("_", " ").str.title(),
+        "price": [f"Cheapest hotel within 1 km: {_money(p)}/night" if pd.notna(p)
+                  else "No hotel price within 1 km"
+                  for p in a.get("cheapest_hotel_nightly", pd.Series(pd.NA, index=a.index))],
+        "color": [_rgb(ATTRACTION_COLOUR)] * len(a), "radius": 55})
+    points = pd.concat([a, h], ignore_index=True)  # hotels last, so drawn on top
+
+    layer = pdk.Layer("ScatterplotLayer", points, get_position="[lon, lat]",
+                      get_fill_color="color", get_radius="radius", radius_min_pixels=4,
+                      radius_max_pixels=10, stroked=True, get_line_color=[255, 255, 255],
+                      line_width_min_pixels=1, pickable=True, auto_highlight=True)
+    # Centre on the middle of the points (median ignores outer-borough outliers).
+    centre = points if len(points) else pd.DataFrame({"lat": [40.75], "lon": [-73.98]})
+    view = pdk.ViewState(latitude=float(centre["lat"].median()),
+                         longitude=float(centre["lon"].median()), zoom=12.2)
+    tooltip = {"html": "<b>{name}</b><br/><span style='opacity:.75'>{kind}</span><br/>{price}",
+               "style": {"backgroundColor": "#0E1A2B", "color": "white",
+                         "fontFamily": "Inter, sans-serif", "fontSize": "13px",
+                         "padding": "8px 10px", "borderRadius": "6px"}}
+    return pdk.Deck(layers=[layer], initial_view_state=view, tooltip=tooltip,
+                    map_style=None)
+
+
 def map_page() -> None:
     hero("Hotels and places to visit",
          "Pick a month and a nightly budget to see hotels and the best-ranked places.",
@@ -438,22 +484,35 @@ def map_page() -> None:
 
     m1, m2, m3 = st.columns(3)
     m1.metric("Hotels within budget", f"{len(in_budget)}")
-    m2.metric("Places to visit", f"{len(attractions)}")
+    m2_slot = m2.empty()  # filled once the slider below is read
     if len(nbhds):
         m3.metric("Top neighbourhood", nbhds.iloc[0]["neighbourhood"])
 
-    points = pd.concat([
-        pd.DataFrame({"lat": in_budget["lat"], "lon": in_budget["lon"],
-                      "color": HOTEL_COLOUR, "size": 45}),
-        pd.DataFrame({"lat": attractions["lat"], "lon": attractions["lon"],
-                      "color": ATTRACTION_COLOUR, "size": 35}),
-    ], ignore_index=True)
-    st.map(points, latitude="lat", longitude="lon", color="color", size="size", height=480)
-    st.markdown(
-        f"<span class='legend-dot' style='background:{HOTEL_COLOUR};margin-left:0'></span>"
-        f"Hotels within ${budget}"
-        f"<span class='legend-dot' style='background:{ATTRACTION_COLOUR}'></span>Places to visit",
-        unsafe_allow_html=True)
+    f1, f2 = st.columns([3, 2], vertical_alignment="bottom")
+    show = f1.segmented_control("Show on map", ["Hotels and places", "Hotels only",
+                                                "Places only"],
+                                default="Hotels and places", key="map_filter") \
+        or "Hotels and places"
+    show_hotels = show != "Places only"
+    show_places = show != "Hotels only"
+    top_n = f2.slider("Top-ranked places to show", 10, 200, 50, step=10, key="map_top_n",
+                      disabled=not show_places)
+    places = attractions.head(top_n)  # already ranked best first
+    m2_slot.metric("Places on the map", f"{len(places) if show_places else 0}",
+                   help=f"Best-ranked of {len(attractions):,} places for {month_label}")
+    st.pydeck_chart(map_deck(in_budget if show_hotels else in_budget.iloc[0:0],
+                             places if show_places else places.iloc[0:0]),
+                    height=520)
+    legend = []
+    if show_hotels:
+        legend.append(f"<span class='legend-dot' style='background:{HOTEL_COLOUR}'></span>"
+                      f"Hotels within ${budget}")
+    if show_places:
+        legend.append(f"<span class='legend-dot' style='background:{ATTRACTION_COLOUR}'>"
+                      f"</span>Top {top_n} places to visit")
+    legend[0] = legend[0].replace("class='legend-dot' style='", "class='legend-dot' style='margin-left:0;")
+    st.markdown("".join(legend) + "<span style='opacity:.65;margin-left:14px'>"
+                "Hover over a dot to see its name and price</span>", unsafe_allow_html=True)
     st.caption("Map data © OpenStreetMap contributors (ODbL). Hotel prices: cached Task 4 "
                f"prices for the stay {hmeta.get('stay', '')}. " + source_caption(hmeta))
 
