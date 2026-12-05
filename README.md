@@ -50,7 +50,7 @@ It opens in your browser at **http://localhost:8501**.
 **Good to know:**
 
 - Prices for **13-16 July 2027** and **8-11 December 2026** are saved, so they load fast.
-  Other dates get live prices and take **2-3 minutes**.
+	Other dates get live prices and take **2-3 minutes**.
 - The sidebar has a **Live hotel prices** switch and a **miles / km** switch.
 - The app only compares prices. It never books anything.
 
@@ -73,7 +73,7 @@ src/task7_evaluation.py   tests the app with 26 questions (Task 7)
 4. The app gets the real results from Tasks 2, 4, 6 and 8.
 5. The AI writes the answer using **only** those results.
 6. Our code checks that every number in the answer is in the results. If not, the app
-   shows the tables instead.
+	 shows the tables instead.
 
 ## Run each task
 
@@ -81,14 +81,21 @@ src/task7_evaluation.py   tests the app with 26 questions (Task 7)
 - Task 1: _TODO (Person 1)_
 - Task 2: _TODO (Person 1)_
 - Task 3: _TODO (Person 2)_
-- Task 4: _TODO (Person 3)_
+- Task 4: `python -m src.task4_hotels`
+	- Builds the hotel tables for 800 hotels, for the July (13-16 July 2027) and December (8-11 December 2026) stays.
+	- Saves `outputs/t4_hotels.csv` and `outputs/t4_nearby.csv`.
+	- Uses the saved Xotelo answers in `cache/xotelo/`, so it takes a few seconds and makes no API calls. Without the cache, the full download takes over an hour.
+	- Searches for other dates run live from the app's Hotels page.
 - Task 5: `streamlit run app.py` (save example chats: `python -m src.task5_transcripts`)
-- Task 6: _TODO (Person 3)_
+- Task 6: `python -m src.task6_best_months`
+	- Ranks the 12 months by weather and reported incidents.
+	- Saves `outputs/t6_best_months.csv`.
+	- Chart: `python -m tools.plot_task6` saves `docs/figures/task6_best_months.png`.
 - Task 7: `python -m src.task7_evaluation`
-  - Sends 26 test questions to the app and checks the answers.
-  - Saves `outputs/t7_evaluation.csv` and `outputs/t7_summary.md`.
-  - Takes about 12 minutes (it waits between questions because of Groq's free limit).
-  - Add `--cached` to reuse saved AI answers (fast, but the times are not real).
+	- Sends 26 test questions to the app and checks the answers.
+	- Saves `outputs/t7_evaluation.csv` and `outputs/t7_summary.md`.
+	- Takes about 12 minutes (it waits between questions because of Groq's free limit).
+	- Add `--cached` to reuse saved AI answers (fast, but the times are not real).
 - Task 8: _TODO (Person 2)_
 
 ## Task Documentation
@@ -101,8 +108,8 @@ for each task are available in the `docs/` folder.
 | 1 | Incident Data Pipeline | [Task 1](docs/task1.md) |
 | 2 | Monthly Incident Outlook | [Task 2](docs/task2.md) |
 | 3 | LLM Crime Accuracy Comparison | [Task 3](docs/task3.md) |
-| 4 | Hotel Search | [Task 4](docs/task4.md) |
+| 4 | Hotel Search | [Task 4](docs/person3_tasks4_6.md#task-4-hotel-search-srctask4_hotelspy) |
 | 5 | Natural-Language Assistant | [Task 5](#run-the-web-app-task-5), [Extras: methods and calculations](docs/task5_extras.md) |
-| 6 | Best Month to Visit | [Task 6](docs/task6.md) |
+| 6 | Best Month to Visit | [Task 6](docs/person3_tasks4_6.md#task-6-best-month-to-visit-srctask6_best_monthspy) |
 | 7 | System Evaluation | [Task 7](#run-each-task) |
 | 8 | Attractions and Neighbourhoods | [Task 8](docs/task8.md) |
